@@ -1,0 +1,38 @@
+{
+  "name": "@promptaudit/mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server and CLI that reversibly masks PII and API keys before text reaches an LLM. Zero runtime dependencies, stdio only, no network.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "promptaudit-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "cursor",
+    "pii-masking",
+    "redaction",
+    "secret-scanning",
+    "llm-security",
+    "ai-guardrails",
+    "privacy"
+  ],
+  "homepage": "https://promptaudit.ch/shield",
+  "scripts": {
+    "start": "node dist/cli.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PromptAudit-SaaS/mcp"
+  }
+}
