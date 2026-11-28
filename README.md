@@ -1,78 +1,102 @@
 # @promptaudit/mcp
 
-[![npm version](https://img.shields.io/npm/v/@promptaudit/mcp.svg?style=flat-square&color=blue)](https://www.npmjs.com/package/@promptaudit/mcp)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
-[![glama](https://glama.ai/mcp/servers/PromptAudit-SaaS/mcp/badge)](https://glama.ai/mcp/servers/PromptAudit-SaaS/mcp)
+Lokale Maskierung von Personendaten und Entwicklergeheimnissen für MCP-Clients und die Kommandozeile.
 
-**Stop leaking API keys and personal data into AI agents.**  
-A local MCP server + CLI that reversibly masks secrets and PII *before* text reaches Claude, Cursor, Windsurf or any LLM — and restores them afterwards.
+- MIT · keine Laufzeit-Abhängigkeiten · stdio · keine Netzwerkaufrufe im Paket
+- Gemeinsamer lokaler Kern: `@promptaudit/shield`
+- Prüfsummen für IBAN, Kreditkarten und ABA-Routing; SSN-Regeln
+- Keine Registrierung, Telemetrie oder Lizenzprüfung; keine proprietären Plattformmodule
 
-- **Zero runtime dependencies** · ~10 kB · stdio only · no network calls in the code
-- **Checksum-validated detection** (IBAN Mod-97, Luhn, SSN rules, ABA routing) — minimal false positives
-- **Process-memory isolation** — placeholder maps live in local RAM only and expire after 60 minutes
-- Same detection engine as [`@promptaudit/shield`](https://www.npmjs.com/package/@promptaudit/shield) · MIT
+**Wichtig:** Nur explizit übergebener Text wird verarbeitet. Die Installation fängt Eingaben oder andere Werkzeuge nicht automatisch ab. Bereits an ein Modell gesendete Originale werden durch einen späteren Maskierungsaufruf nicht zurückgeholt.
 
----
+## Beispiel mit fiktiven Daten
 
-## Before → after
+```text
+DB_PASSWORD=fictional-password
+Kontakt jane@example.com
 
-```
-Input:  Deploy with sk-proj-9fK2mQ...Xw and notify jane.doe@acme.com, IBAN CH93 0076 2011 6238 5295 7
-Masked: Deploy with [API_KEY_1] and notify [EMAIL_1], IBAN [IBAN_1]
+DB_PASSWORD=[SECRET_1]
+Kontakt [EMAIL_1]
 ```
 
----
+## Einrichtung: zuerst Vorschau, dann ausdrückliche Änderung
 
-## Quickstart: Claude Desktop / Cursor / Windsurf
+Die folgenden Befehle gelten nach Veröffentlichung von Version 0.1.1:
 
-Add this to your MCP configuration file (`claude_desktop_config.json` or Cursor Settings → MCP):
+```bash
+npx @promptaudit/mcp@0.1.1 init
+npx @promptaudit/mcp@0.1.1 init --client cursor --write
+```
+
+Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Ohne Auswahl werden nur vorhandene Konfigurationsordner berücksichtigt; das ist keine Prüfung, ob das Programm installiert oder gestartet ist. Eine explizite Clientauswahl kann den Ordner erstellen. Keine Konfiguration wird ohne `--write` verändert. Bestehende Dateien erhalten eine private Sicherung neben dem Original; andere Server bleiben erhalten. Abweichende PromptAudit-Einträge, defektes JSON und symbolische Links werden verweigert, nicht überschrieben. Bei mehreren Clients können frühere Änderungen bestehen bleiben, wenn ein späterer Client einen Konflikt hat.
+
+| Clientprofil | Konfigurationsdatei |
+|---|---|
+| Cursor | `~/.cursor/mcp.json` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| Claude Desktop, macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Claude Desktop, Windows | `%APPDATA%/Claude/claude_desktop_config.json` |
+| Claude-Profil, Linux | `~/.config/Claude/claude_desktop_config.json` (keine Zusage offizieller Linux-Unterstützung) |
+
+Die Dateiprofile sind automatisch mit fiktiven Konfigurationen geprüft, nicht in echten Editorinstallationen. Aktuelle Programmversionen können andere Pfade oder zusätzliche Freigaben benötigen. Claude Code ist kein automatisch eingerichtetes Profil dieses Releases.
+
+Alternativ manuell für einen stdio-MCP-Client:
 
 ```json
 {
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp"]
+      "args": ["-y", "@promptaudit/mcp@0.1.1"]
     }
   }
 }
 ```
 
-### Available MCP Tools
+`npx` selbst kann das Paket aus npm laden. Für Offline-Betrieb das veröffentlichte Paket vorher lokal installieren und den lokalen ausführbaren Befehl `promptaudit-mcp` konfigurieren. Das Paket öffnet selbst keine Netzwerkverbindung.
 
-| Tool | What it does |
-|---|---|
-| `mask_text` | Replaces sensitive values with numbered placeholders, returns a `session_id` |
-| `scan_text` | Counts detected categories without returning values (safe audit check) |
-| `restore_text` | Restores original values using the `session_id` |
+## Werkzeuge und Datenfluss
 
----
+| Werkzeug | Ausgabe | Verhalten bei Wiederholung |
+|---|---|---|
+| `mask_text` | Maskierter Text, Kategorieanzahl und lokale `session_id`; keine Zuordnungstabelle | Neue Sitzung, deshalb nicht idempotent |
+| `scan_text` | Kategorieanzahl und `clean`, keine Fundwerte oder Sitzung | Idempotent |
+| `restore_text` | **Originale an den aufrufenden Client** | Innerhalb der gültigen Sitzung idempotent |
 
-## Terminal & CI Usage (CLI)
+Alle vier MCP-Werkzeughinweise sind deklariert. Sie sind beschreibende Metadaten, keine technische Zugriffssperre oder externe Qualitätszusage.
 
-Run it directly without installing:
+**Wiederherstellungsgrenze:** `restore_text` liefert Originale als MCP-Antwort zurück. Der Client kann diese an sein Modell weitergeben. Wenn Originale ausschliesslich lokal bleiben müssen, die Wiederherstellung mit der Shield-Bibliothek ausserhalb des Modellkontexts durchführen, nicht über das MCP-Werkzeug. Die Zuordnungstabelle selbst bleibt im Serverprozess.
+
+Sitzungen verfallen spätestens **60 Minuten ab Erstellung**, nicht nach Inaktivität. Höchstens 500 Sitzungen und 8 Millionen gespeicherte Zuordnungszeichen; ältere Sitzungen können vorher verdrängt werden. Maximal 1 Million Eingabezeichen pro Aufruf. Nach Prozessende sind Sitzungen nicht wiederherstellbar. Das Entfernen von Referenzen ist keine garantierte physische RAM-Löschung; Betriebssystem, Speicherabbilder und der Client liegen ausserhalb dieser Grenze.
+
+## Terminal und CI
 
 ```bash
-# Mask a prompt file before sending to an LLM
-npx @promptaudit/mcp mask prompt.txt
-
-# Scan a git diff or log file (exits with code 1 if secrets/PII are detected)
-git diff | npx @promptaudit/mcp scan
+promptaudit-mcp mask prompt.txt
+git diff --no-ext-diff | promptaudit-mcp scan
+promptaudit-mcp scan fixture.txt
 ```
 
----
+`scan`: Status 0 = kein Muster erkannt, 1 = Funde, 2 = Eingabe-/Verarbeitungsfehler. `clean: true` bedeutet ausschliesslich «kein unterstütztes Muster erkannt». `mask` schreibt keine Quelldatei um. Ausgaben können unerkannte sensible Daten enthalten und müssen vor Weitergabe geprüft werden. Dateizugriffe gibt es nur im CLI bei expliziter Dateiangabe; das MCP hat keine Datei- oder Git-Zugriffswerkzeuge.
 
-## Detects
+Geeignet als lokaler Baustein für Textvorbereitung, Support-Logs und Git-Diffs. Auch Nicht-Entwickler können einen kompatiblen MCP-Client verwenden; entscheidend ist der Datenfluss, nicht der Beruf. Lovable oder Webchats können bereits lokal maskierten Text erhalten, aber es besteht keine direkte automatische Anbindung an diesen stdio-Server.
 
-* **Secrets:** OpenAI, Anthropic, AWS, GitHub, Slack tokens, private-key blocks, JWTs
-* **Finance:** IBAN (Mod-97), Credit Cards (Luhn), US ABA routing
-* **Identity:** US SSN, Swiss AHV, international e-mails, phone numbers, names after titles (*Mr/Mrs/Dr …*)
+## Erkannte Muster
 
----
+OpenAI-/Anthropic-/AWS-/GitHub-/Slack-Schlüssel, private Schlüsselblöcke, JWTs, credential-haltige PostgreSQL-/MySQL-/MongoDB-/Redis-/AMQP-URLs, Bearer-Werte und typische `.env`-Passwort-/Secret-/Token-Zuweisungen; dazu IBAN, Kreditkarten, US-SSN, ABA-Routing, E-Mail, internationale Telefonnummern und Namen nach englischen Titeln.
 
-## Limits
+Die Regeln sind Mustererkennung, kein Sprachverständnis. Neue Schlüsselarten, Namen ohne Titel, freie Adressen, kodierte Werte und komplexe oder mehrzeilige `.env`-Werte können unerkannt bleiben. Strukturierte JSON-/CSV-Verarbeitung ist kein Bestandteil dieses Releases; syntaktische Gültigkeit nach freier Textmaskierung wird nicht zugesichert. Vorhandene platzhalterähnliche Eingaben können bei Wiederherstellung kollidieren. Normalisierung entfernt unsichtbare Zeichen und vereinheitlicht Vollbreitenzeichen; die Wiederherstellung ist bezogen auf diese normalisierten Werte.
 
-Pattern-based: it does not understand context and will miss unstructured names without titles or novel key formats. An MCP tool only protects text routed through it — it is a safety layer, not a guarantee. For enterprise audit trails, policies and managed team rollouts see [promptaudit.ch](https://promptaudit.ch).
+## Entwicklung und Prüfung
 
-MIT © PromptAudit
+Im Paketverzeichnis:
 
+```bash
+bun test src
+bun run build
+node dist/cli.js --version
+```
+
+Der Build bündelt ausschliesslich diesen Adapter und `packages/shield`; Node.js ab Version 18. Tests verwenden fiktive Werte und decken Werkzeuge, Sitzungsablauf, Einrichtung, CLI und stdio ab. Keine Garantie für automatische Verzeichnisnoten oder Zertifizierung.
+
+Projekt: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit
