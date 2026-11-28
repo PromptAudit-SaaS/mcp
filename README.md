@@ -93,6 +93,26 @@ promptaudit-mcp scan fixture.txt
 
 Useful as a local building block for text preparation, support logs and Git diffs. Non-developers can also use a compatible MCP client; the data flow, not the profession, determines suitability. Lovable or web chats can receive text already masked locally, but there is no direct automatic integration with this stdio server.
 
+### Unreleased: directory and staged checks
+
+The following commands are prepared in the development source, **not available in the published 0.1.3 artifact**. Build the development source before testing them locally; do not use an older npm version for these commands.
+
+```sh
+node /absolute/path/to/local/cli.js scan ./config
+node /absolute/path/to/local/cli.js scan --staged
+node /absolute/path/to/local/cli.js hook install             # preview only
+node /absolute/path/to/local/cli.js hook install --dry-run   # preview only
+node /absolute/path/to/local/cli.js hook install --write
+```
+
+`scan --staged` inspects the **full staged blob** of each added/modified/copied/renamed file, not the working-tree copy and not just added diff lines. Removed files are excluded. This can flag supported sensitive values that were already present in a changed file. Reports contain category counts and inspected-file count, never matched values or filenames. Counts are unique matched values per category per file, summed across files; they are not necessarily occurrence counts.
+
+Directory scanning includes dotfiles, skips `.git` and `node_modules`, and does not follow symbolic links. Limits: 128 files, 4,096 visited entries, 16 directory levels, 4 MB and 1 million UTF-16 code units per file, 8 MB total. Input must be UTF-8 text without NUL bytes; files with other binary formats may not be recognizable. Unsupported binary/linked/submodule/unmerged/over-budget input returns exit 2, without a partial clean report. Direct stdin diff scanning remains text-pattern inspection, not a Git-aware parser.
+
+Hooks run a preinstalled local Node executable and this CLI bundle with `scan --staged`: no package download at commit time. Existing unrelated hooks, custom `core.hooksPath` settings and linked destinations are refused and left unchanged. Integrate manually with an existing hook rather than overwriting it. Preview writes nothing; installation requires `--write`. Because nothing existing is replaced, the hook installer creates no replacement backup. The existing MCP client setup retains its backup behaviour.
+
+An installed hook refuses commits for exit 1 **and** exit 2. A missing/moved runtime or CLI also refuses the commit. Git hooks can be bypassed or removed and are not centralized enforcement. There is no automatic push protection, historical scan or protection for every credential format. Review false positives locally; do not treat a blocked commit as proof of an actual leaked key. The POSIX hook is intended for Git environments with `sh`; platform-specific use still requires validation.
+
 ## Recognised patterns and limits
 
 OpenAI, Anthropic, AWS, GitHub and Slack key patterns; private-key blocks; JWTs; credential-bearing PostgreSQL/MySQL/MongoDB/Redis/AMQP URLs; Bearer values; typical `.env` password/secret/token assignments; IBAN; payment cards; US SSNs; ABA routing; email; international phone numbers; names following English titles.
@@ -112,3 +132,5 @@ node dist/cli.js --version
 The build bundles only this adapter and the Shield source; Node.js 18 or later is required. Tests use fictional values and cover tools, session expiry, setup, CLI and stdio. No guaranteed directory ratings or certification.
 
 Project: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit
+
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Vulnerability reporting: [SECURITY.md](SECURITY.md) · Distribution prerequisites: [Distribution review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/DISTRIBUTION.md) (development export required)

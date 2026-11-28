@@ -1,40 +1,29 @@
-import { closeSync, openSync, readSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
+import { resolve } from "node:path";
 import { shield } from "./shield/index";
-import { clearSessions, handle, LIMITS, MAX_RPC_CHARACTERS, VERSION } from "./server";
+import { clearSessions, handle, MAX_RPC_CHARACTERS, VERSION } from "./server";
 import { CLIENTS, setupClient, type Client } from "./setup";
+import { readText, scanPath, scanStaged } from "./scan";
+import { installHook } from "./hook";
 
 const HELP = `promptaudit-mcp ${VERSION} — local masking of personal data and secrets
 
 Usage:
   promptaudit-mcp                     start the MCP server over stdio
   promptaudit-mcp mask [file]         output masked text (stdin if no file is supplied)
-  promptaudit-mcp scan [file]         categories as JSON; exit 1 for matches, 2 for errors
+  promptaudit-mcp scan [path]         scan stdin, a file or directory; categories only
+  promptaudit-mcp scan --staged       inspect full staged changed files, not working copies
+  promptaudit-mcp hook install [--write | --dry-run]   preview by default
   promptaudit-mcp init                 preview setup without changes
   promptaudit-mcp init --client cursor|claude|windsurf|all [--write]
   promptaudit-mcp --version | --help
 
+Scan exit codes: 0 no supported match, 1 matches, 2 incomplete/error.
+Directories skip .git and node_modules; binary files and symlinks fail closed.
+Hooks use this local installation, never npx at commit time. Existing hooks are preserved.
 Only explicitly supplied content is processed; no automatic interception.
 --write changes configuration with a backup. npx may download the package from npm.`;
-
-function read(file?: string): string {
-  const fd = file ? openSync(file, "r") : 0;
-  const chunks: Buffer[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const chunk = Buffer.alloc(16_384);
-      const size = readSync(fd, chunk, 0, chunk.length, null);
-      if (size === 0) break;
-      total += size;
-      if (total > LIMITS.text * 4) throw new Error("Input limit exceeded.");
-      chunks.push(chunk.subarray(0, size));
-    }
-    const source = Buffer.concat(chunks).toString("utf8");
-    if (source.length > LIMITS.text) throw new Error("Input limit exceeded.");
-    return source;
-  } finally { if (file) closeSync(fd); }
-}
 
 function serve(): void {
   let pending = "";
@@ -67,6 +56,16 @@ function main(): void {
   const [command, ...args] = process.argv.slice(2);
   if (command === "--help" || command === "-h") { console.log(HELP); return; }
   if (command === "--version" || command === "-v") { console.log(VERSION); return; }
+  if (command === "hook") {
+    if (args[0] !== "install" || args.length > 2 || (args[1] !== undefined && args[1] !== "--write" && args[1] !== "--dry-run")) {
+      throw new Error("Unknown hook option.");
+    }
+    const script = process.argv[1];
+    if (!script) throw new Error("Local CLI path missing.");
+    const result = installHook(process.cwd(), realpathSync(process.execPath), realpathSync(resolve(script)), args[1] === "--write");
+    console.log(JSON.stringify(result));
+    return;
+  }
   if (command === "init") {
     let chosen: Client | "all" = "all";
     let write = false;
@@ -91,9 +90,19 @@ function main(): void {
   }
   if (args.length > (command === "scan" || command === "mask" ? 1 : 0)) throw new Error("Too many arguments.");
   if (command === "mask" || command === "scan") {
-    const result = shield(read(args[0]));
-    if (command === "mask") process.stdout.write(result.masked);
-    else { console.log(JSON.stringify({ clean: result.map.size === 0, counts: result.counts })); process.exitCode = result.map.size === 0 ? 0 : 1; }
+    const path = args[0];
+    if (path?.startsWith("--") && !(command === "scan" && path === "--staged")) throw new Error("Unknown scan option.");
+    if (command === "scan" && path !== undefined) {
+      const report = path === "--staged" ? scanStaged(process.cwd()) : scanPath(path);
+      console.log(JSON.stringify(report));
+      process.exitCode = report.clean ? 0 : 1;
+      return;
+    }
+    const result = shield(readText(path).text);
+    try {
+      if (command === "mask") process.stdout.write(result.masked);
+      else { console.log(JSON.stringify({ clean: result.map.size === 0, counts: result.counts })); process.exitCode = result.map.size === 0 ? 0 : 1; }
+    } finally { result.map.clear(); }
     return;
   }
   if (command === undefined || command === "serve") { serve(); return; }
