@@ -6,7 +6,7 @@ export type Client = "claude" | "cursor" | "windsurf";
 export interface SetupEnvironment { home: string; platform: string; appData?: string }
 export interface SetupResult { client: Client; path: string; status: "preview" | "written" | "unchanged" | "not-found"; backup?: string }
 export const CLIENTS: readonly Client[] = ["claude", "cursor", "windsurf"];
-export const SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.1.1"] };
+export const SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.1.2"] };
 const MAX_CONFIG_BYTES = 1_000_000;
 
 export function configPath(client: Client, env: SetupEnvironment): string {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { callTool, clearSessions, handle, LIMITS, TOOLS } from "./server";
+import { callTool, clearSessions, handle, LIMITS, ALL_TOOLS as TOOLS } from "./server";
 
 afterEach(clearSessions);
 function mask(source: string) {
@@ -42,7 +42,7 @@ describe("MCP-Werkzeuge", () => {
     expect(callTool("scan_text", { text: "a@example.com" })).toEqual(callTool("scan_text", { text: "a@example.com" }));
     const args = { text: first.masked, session_id: first.session };
     expect(callTool("restore_text", args)).toEqual(callTool("restore_text", args));
-    expect(TOOLS.map((tool) => tool.annotations.idempotentHint)).toEqual([false, true, true]);
+    expect(TOOLS.map((tool) => tool.annotations.idempotentHint)).toEqual([false, true, true, false, true]);
   });
   test("Sitzung endet nach exakt 60 Minuten ab Erstellung, Abrufe verlängern sie nicht", () => {
     const clock = spyOn(Date, "now").mockReturnValue(1_000);
@@ -81,8 +81,8 @@ describe("MCP-Werkzeuge", () => {
 });
 
 describe("JSON-RPC", () => {
-  test("deklariert genau drei Werkzeuge und alle vier Hinweise", () => {
-    expect(TOOLS.map((tool) => tool.name)).toEqual(["mask_text", "scan_text", "restore_text"]);
+  test("deklariert genau fünf Werkzeuge und alle vier Hinweise", () => {
+    expect(TOOLS.map((tool) => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "mask_json", "restore_json"]);
     for (const tool of TOOLS) {
       expect(tool.annotations.readOnlyHint).toBe(true);
       expect(tool.annotations.destructiveHint).toBe(false);
