@@ -12,10 +12,17 @@ jobs:
         with: { bun-version: '1.4.4' }
       - uses: actions/setup-node@v5
         with: { node-version: 24, registry-url: "https://registry.npmjs.org" }
+      - name: Require release tag to match immutable package version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: node -e "if (process.env.RELEASE_TAG !== 'v' + require('./package.json').version) process.exit(1)"
       - run: bun install --frozen-lockfile
+      - run: bunx -p @typescript/native-preview@7.0.0-dev.20260707.2 tsgo -p tsconfig.json --noEmit
       - run: bun test
         env: { REQUIRE_GIT_FIXTURES: '1' }
       - run: bun audit
+      - run: bun run build
+      - run: bun scripts/release-policy.ts
       - run: npm publish --access public --provenance
         env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
       - run: node dist/cli.js --version

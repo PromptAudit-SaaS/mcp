@@ -26,6 +26,7 @@ jobs:
         with:
           bun-version: '1.4.4'
       - run: bun install --frozen-lockfile
+      - run: bunx -p @typescript/native-preview@7.0.0-dev.20260707.2 tsgo -p tsconfig.json --noEmit
       - run: bun test src
       - run: bun run build
       - run: bun audit
@@ -33,4 +34,9 @@ jobs:
         run: |
           node dist/cli.js --version
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' | node dist/cli.js
-          npm pack --dry-run
+          bun scripts/release-policy.ts
+      - name: Prepare local distribution candidates (not published)
+        run: |
+          bun scripts/prepare-distribution.ts "$RUNNER_TEMP/distribution/bundle"
+          bunx @anthropic-ai/mcpb@2.1.2 validate "$RUNNER_TEMP/distribution/bundle/manifest.json"
+          bunx @anthropic-ai/mcpb@2.1.2 pack "$RUNNER_TEMP/distribution/bundle" "$RUNNER_TEMP/promptaudit.mcpb"

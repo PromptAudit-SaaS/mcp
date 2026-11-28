@@ -1,0 +1,58 @@
+# Client configuration review — 28 November 2026
+
+These are documented configurations, not verified installations in every client. No AI desktop client needs to be installed on the project owner's machine.
+
+## Common boundary
+
+This is a local **stdio** server. It processes only explicitly supplied input. It does not automatically intercept other tools or prompts. Restore tools return originals to the client, which may forward them to a model. Use fictional values for checks.
+
+The published version is still **0.1.3**. Staged scans and hook installation in development must not be advertised as available in that artifact. `npx` may download packages; the server itself makes no network calls.
+
+## Claude Desktop
+
+Existing setup profile: `npx @promptaudit/mcp@0.1.3 init --client claude` previews changes; add `--write` only after inspecting them. Preserve existing servers and do not replace unrelated configuration. Paths and fictional setup fixtures are described in README.md.
+
+The MCPB prepared by this repository is a local distribution candidate, not an approved marketplace listing or a tested desktop installation. See [Claude's local MCP documentation](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
+
+## Cursor
+
+The [current MCP documentation](https://cursor.com/docs/mcp) supports local stdio servers and `mcp.json`. The existing profile targets `~/.cursor/mcp.json`; preview with `npx @promptaudit/mcp@0.1.3 init --client cursor` before any explicit write.
+
+For manual setup, merge this entry into existing `mcpServers`; do not overwrite the file:
+
+```json
+{
+  "mcpServers": {
+    "promptaudit": {
+      "command": "npx",
+      "args": ["-y", "@promptaudit/mcp@0.1.3"]
+    }
+  }
+}
+```
+
+Check the client status and list of five tools before using fictional inputs. Configuration documentation is not evidence that the current installed client was exercised.
+
+## Windsurf legacy profile
+
+The existing `windsurf` setup profile targets `~/.codeium/windsurf/mcp_config.json`. Its fictional configuration fixtures remain valid, but the former [vendor MCP URL](https://docs.windsurf.com/windsurf/cascade/mcp) now redirects to Devin Local documentation with different configuration paths. **Do not claim current compatibility or migrate settings automatically.** Confirm the installed product/version before using `init --client windsurf --write`. A real current-client check remains open.
+
+## Zed — manual configuration only
+
+The [current Zed MCP documentation](https://zed.dev/docs/ai/mcp) describes `Settings → AI → MCP Servers` and local entries under `context_servers`. This package's automatic installer does **not** configure Zed.
+
+Merge an entry into existing settings without replacing other entries:
+
+```json
+{
+  "context_servers": {
+    "promptaudit": {
+      "command": "npx",
+      "args": ["-y", "@promptaudit/mcp@0.1.3"],
+      "env": {}
+    }
+  }
+}
+```
+
+A green client indicator means the local server is active, not that masking is complete. Real Zed tool calls are not yet verified here. Do not configure a remote masking URL.
