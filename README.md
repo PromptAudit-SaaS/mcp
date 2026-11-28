@@ -1,89 +1,87 @@
 # @promptaudit/mcp
 
-![PromptAudit MCP – lokale Maskierung für MCP-Clients und Terminal](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/banner.png)
+![PromptAudit MCP – local masking for MCP clients and the CLI](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/banner.png)
 
-Lokale Maskierung von Personendaten und Entwicklergeheimnissen für MCP-Clients und die Kommandozeile.
+Local, reversible masking of personal data and developer secrets for MCP clients and the command line.
 
-- MIT · keine Laufzeit-Abhängigkeiten · stdio · keine Netzwerkaufrufe im Paket
-- Gemeinsamer lokaler Kern: `@promptaudit/shield`
-- Prüfsummen für IBAN, Kreditkarten und ABA-Routing; SSN-Regeln
-- Keine Registrierung, Telemetrie oder Lizenzprüfung; keine proprietären Plattformmodule
+- MIT · zero runtime dependencies · stdio · no network calls in the package
+- Shared local core: `@promptaudit/shield`
+- Checksum validation for IBAN, payment cards and ABA routing; structural rules for US SSNs
+- No registration, telemetry or licence checks; no proprietary platform modules
 
-**Wichtig:** Nur explizit übergebener Text wird verarbeitet. Die Installation fängt Eingaben oder andere Werkzeuge nicht automatisch ab. Bereits an ein Modell gesendete Originale werden durch einen späteren Maskierungsaufruf nicht zurückgeholt.
+**Important:** Only explicitly supplied text is processed. Installing this server does not automatically intercept prompts or other tools. Masking later cannot undo disclosure of originals already sent to a model.
 
-## Beispiel mit fiktiven Daten
+## Example with fictional data
 
 ```text
 DB_PASSWORD=fictional-password
-Kontakt jane@example.com
+Contact jane@example.com
 
 DB_PASSWORD=[SECRET_1]
-Kontakt [EMAIL_1]
+Contact [EMAIL_1]
 ```
 
-## Einrichtung: zuerst Vorschau, dann ausdrückliche Änderung
-
-Die folgenden Befehle gelten nach Veröffentlichung von Version 0.1.2:
+## Setup: preview first, write explicitly
 
 ```bash
-npx @promptaudit/mcp@0.1.2 init
-npx @promptaudit/mcp@0.1.2 init --client cursor --write
+npx @promptaudit/mcp@0.1.3 init
+npx @promptaudit/mcp@0.1.3 init --client cursor --write
 ```
 
-Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Ohne Auswahl werden nur vorhandene Konfigurationsordner berücksichtigt; das ist keine Prüfung, ob das Programm installiert oder gestartet ist. Eine explizite Clientauswahl kann den Ordner erstellen. Keine Konfiguration wird ohne `--write` verändert. Bestehende Dateien erhalten eine private Sicherung neben dem Original; andere Server bleiben erhalten. Abweichende PromptAudit-Einträge, defektes JSON und symbolische Links werden verweigert, nicht überschrieben. Bei mehreren Clients können frühere Änderungen bestehen bleiben, wenn ein späterer Client einen Konflikt hat.
+Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an explicit selection, only existing configuration directories are considered; this does not check whether the application is installed or running. Explicit client selection may create its directory. Configuration is never changed without `--write`. Existing files receive a private backup alongside the original; unrelated servers are preserved. Conflicting PromptAudit entries, invalid JSON and symbolic links are rejected, not overwritten. When configuring multiple clients, earlier changes may remain if a later client has a conflict.
 
-| Clientprofil | Konfigurationsdatei |
+| Client profile | Configuration file |
 |---|---|
 | Cursor | `~/.cursor/mcp.json` |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 | Claude Desktop, macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Claude Desktop, Windows | `%APPDATA%/Claude/claude_desktop_config.json` |
-| Claude-Profil, Linux | `~/.config/Claude/claude_desktop_config.json` (keine Zusage offizieller Linux-Unterstützung) |
+| Claude profile, Linux | `~/.config/Claude/claude_desktop_config.json` (not a claim of official Linux support) |
 
-Die Dateiprofile sind automatisch mit fiktiven Konfigurationen geprüft, nicht in echten Editorinstallationen. Aktuelle Programmversionen können andere Pfade oder zusätzliche Freigaben benötigen. Claude Code ist kein automatisch eingerichtetes Profil dieses Releases.
+These file profiles are automatically tested with fictional configurations, not real editor installations. Current application versions may require different paths or additional permissions. Claude Code is not an automatically configured profile in this release.
 
-Alternativ manuell für einen stdio-MCP-Client:
+Alternatively, configure a stdio MCP client manually:
 
 ```json
 {
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.1.2"]
+      "args": ["-y", "@promptaudit/mcp@0.1.3"]
     }
   }
 }
 ```
 
-`npx` selbst kann das Paket aus npm laden. Für Offline-Betrieb das veröffentlichte Paket vorher lokal installieren und den lokalen ausführbaren Befehl `promptaudit-mcp` konfigurieren. Das Paket öffnet selbst keine Netzwerkverbindung.
+`npx` itself may download the package from npm. For offline use, install the published package locally in advance and configure the local `promptaudit-mcp` executable. The package itself opens no network connections.
 
-## Werkzeuge und Datenfluss
+## Tools and data flow
 
-| Werkzeug | Ausgabe | Verhalten bei Wiederholung |
+| Tool | Output | Behaviour on repeated calls |
 |---|---|---|
-| `mask_text` | Maskierter Text, Kategorieanzahl und lokale `session_id`; keine Zuordnungstabelle | Neue Sitzung, deshalb nicht idempotent |
-| `scan_text` | Kategorieanzahl und `clean`, keine Fundwerte oder Sitzung | Idempotent |
-| `mask_json` | Maskierte JSON-Zeichenkettenwerte, Kategorien und `session_id` | Neue Sitzung |
-| `restore_json` | **Originale an den Client**, JSON-sicher escaped | Innerhalb der Sitzung idempotent |
-| `restore_text` | **Originale an den aufrufenden Client** | Innerhalb der gültigen Sitzung idempotent |
+| `mask_text` | Masked text, category counts and a local `session_id`; no mapping table | New session; not idempotent |
+| `scan_text` | Category counts and `clean`; no matched values or session | Idempotent |
+| `mask_json` | Masked JSON string values, categories and `session_id` | New session |
+| `restore_json` | **Originals returned to the client**, JSON-escaped | Idempotent within the session |
+| `restore_text` | **Originals returned to the calling client** | Idempotent within a valid session |
 
-Alle vier MCP-Werkzeughinweise sind deklariert. Sie sind beschreibende Metadaten, keine technische Zugriffssperre oder externe Qualitätszusage.
+All four MCP tool annotation hints are declared. These are descriptive metadata, not technical access controls or external quality assurances.
 
-**Wiederherstellungsgrenze:** `restore_text` liefert Originale als MCP-Antwort zurück. Der Client kann diese an sein Modell weitergeben. Wenn Originale ausschliesslich lokal bleiben müssen, die Wiederherstellung mit der Shield-Bibliothek ausserhalb des Modellkontexts durchführen, nicht über das MCP-Werkzeug. Die Zuordnungstabelle selbst bleibt im Serverprozess.
+**Restoration boundary:** `restore_text` and `restore_json` return originals in MCP responses. The client may pass them to its model. If originals must remain exclusively local, use the Shield library outside the model context for restoration, not the MCP tool. The mapping table itself stays in the server process.
 
-Sitzungen verfallen spätestens **60 Minuten ab Erstellung**, nicht nach Inaktivität. Höchstens 500 Sitzungen und 8 Millionen gespeicherte Zuordnungszeichen; ältere Sitzungen können vorher verdrängt werden. Maximal 1 Million Eingabezeichen pro Aufruf. Nach Prozessende sind Sitzungen nicht wiederherstellbar. Das Entfernen von Referenzen ist keine garantierte physische RAM-Löschung; Betriebssystem, Speicherabbilder und der Client liegen ausserhalb dieser Grenze.
+Sessions expire no later than **60 minutes after creation**, not after inactivity. Limits: 500 sessions and 8 million stored mapping characters; older sessions may be evicted earlier. Maximum input: 1 million characters per call. Sessions cannot be recovered after the process exits. Removing references does not guarantee physical RAM erasure; the operating system, memory dumps and the client are outside this boundary.
 
-## Eigene Schutzbegriffe und JSON
+## Custom terms and JSON
 
-`mask_text`, `scan_text` und `mask_json` akzeptieren optional `custom_terms`: maximal 1000 Begriffe mit je 1–256 UTF-16-Zeichen. Ganze Wörter, ohne Unterscheidung der Gross-/Kleinschreibung; keine regulären Ausdrücke. Begriffe gelten nur für den Aufruf und erweitern die eingebauten Muster.
+`mask_text`, `scan_text` and `mask_json` optionally accept `custom_terms`: up to 1,000 terms of 1–256 UTF-16 code units each. Whole-word matching, case-insensitive, no regular expressions. Terms apply only to that call and extend the built-in patterns.
 
 ```json
 {"name":"mask_json","arguments":{"json":"{\"project\":\"Orion\",\"contact\":\"jane@example.com\",\"amount\":9007199254740993}","custom_terms":["Orion"]}}
 ```
 
-Für JSON immer `restore_json` mit der zurückgegebenen `session_id` verwenden: Anführungszeichen und Zeilenumbrüche in Originalen werden korrekt escaped. `restore_text` ist kein JSON-Serializer. Die Wiederherstellung bleibt eine bewusste Offenlegung an den Client. Eigene Begriffe erzeugen die Kategorie `TERM`. Platzhalterähnliche Werte werden beim neuen JSON-/Begriffspfad reserviert; der ältere Textpfad ohne Begriffsliste bleibt unverändert.
+For JSON, always use `restore_json` with the returned `session_id`: quotes and line breaks in originals are escaped correctly. `restore_text` is not a JSON serializer. Restoration is still deliberate disclosure to the client. Custom terms produce the `TERM` category. Placeholder-like values are reserved in the new JSON/custom-term path; the legacy text path without a term list is unchanged.
 
-## Terminal und CI
+## Terminal and CI
 
 ```bash
 promptaudit-mcp mask prompt.txt
@@ -91,19 +89,19 @@ git diff --no-ext-diff | promptaudit-mcp scan
 promptaudit-mcp scan fixture.txt
 ```
 
-`scan`: Status 0 = kein Muster erkannt, 1 = Funde, 2 = Eingabe-/Verarbeitungsfehler. `clean: true` bedeutet ausschliesslich «kein unterstütztes Muster erkannt». `mask` schreibt keine Quelldatei um. Ausgaben können unerkannte sensible Daten enthalten und müssen vor Weitergabe geprüft werden. Dateizugriffe gibt es nur im CLI bei expliziter Dateiangabe; das MCP hat keine Datei- oder Git-Zugriffswerkzeuge.
+`scan` exit codes: 0 = no supported pattern detected, 1 = matches, 2 = input/processing error. `clean: true` means only “no supported pattern detected”. `mask` does not rewrite the source file. Output may contain undetected sensitive data and must be reviewed before sharing. File access occurs only in the CLI when a file is explicitly supplied; the MCP server has no file or Git access tools.
 
-Geeignet als lokaler Baustein für Textvorbereitung, Support-Logs und Git-Diffs. Auch Nicht-Entwickler können einen kompatiblen MCP-Client verwenden; entscheidend ist der Datenfluss, nicht der Beruf. Lovable oder Webchats können bereits lokal maskierten Text erhalten, aber es besteht keine direkte automatische Anbindung an diesen stdio-Server.
+Useful as a local building block for text preparation, support logs and Git diffs. Non-developers can also use a compatible MCP client; the data flow, not the profession, determines suitability. Lovable or web chats can receive text already masked locally, but there is no direct automatic integration with this stdio server.
 
-## Erkannte Muster
+## Recognised patterns and limits
 
-OpenAI-/Anthropic-/AWS-/GitHub-/Slack-Schlüssel, private Schlüsselblöcke, JWTs, credential-haltige PostgreSQL-/MySQL-/MongoDB-/Redis-/AMQP-URLs, Bearer-Werte und typische `.env`-Passwort-/Secret-/Token-Zuweisungen; dazu IBAN, Kreditkarten, US-SSN, ABA-Routing, E-Mail, internationale Telefonnummern und Namen nach englischen Titeln.
+OpenAI, Anthropic, AWS, GitHub and Slack key patterns; private-key blocks; JWTs; credential-bearing PostgreSQL/MySQL/MongoDB/Redis/AMQP URLs; Bearer values; typical `.env` password/secret/token assignments; IBAN; payment cards; US SSNs; ABA routing; email; international phone numbers; names following English titles.
 
-Die Regeln sind Mustererkennung, kein Sprachverständnis. Neue Schlüsselarten, Namen ohne Titel, freie Adressen, kodierte Werte und komplexe oder mehrzeilige `.env`-Werte können unerkannt bleiben. `mask_json` verarbeitet serialisiertes JSON: ausschliesslich Zeichenkettenwerte, maximal 64 Verschachtelungsebenen und 50'000 Zeichenketten. Schlüssel, Zahlenlexeme (auch grosse Ganzzahlen), Leerraum und Struktur bleiben unverändert. Sie werden nicht geschützt. Ungültige Eingaben werden verweigert. CSV-Verarbeitung ist kein Bestandteil dieses Releases; syntaktische Gültigkeit nach freier Textmaskierung wird nicht zugesichert. Vorhandene platzhalterähnliche Eingaben können bei Wiederherstellung kollidieren. Normalisierung entfernt unsichtbare Zeichen und vereinheitlicht Vollbreitenzeichen; die Wiederherstellung ist bezogen auf diese normalisierten Werte.
+These rules are pattern matching, not language understanding. New key formats, names without titles, free-form addresses, encoded values and complex or multiline `.env` values may remain undetected. `mask_json` processes serialized JSON: string values only, at most 64 nesting levels and 50,000 strings. Keys, number lexemes (including large integers), whitespace and structure remain unchanged and **unprotected**. Invalid input is rejected. CSV processing is not part of this release; free-text masking does not guarantee syntax preservation. Existing placeholder-like input may collide during restoration. Normalization removes invisible characters and folds full-width characters; restoration returns the normalized matched values.
 
-## Entwicklung und Prüfung
+## Development and testing
 
-Im Paketverzeichnis:
+From the package directory:
 
 ```bash
 bun test src
@@ -111,6 +109,6 @@ bun run build
 node dist/cli.js --version
 ```
 
-Der Build bündelt ausschliesslich diesen Adapter und `packages/shield`; Node.js ab Version 18. Tests verwenden fiktive Werte und decken Werkzeuge, Sitzungsablauf, Einrichtung, CLI und stdio ab. Keine Garantie für automatische Verzeichnisnoten oder Zertifizierung.
+The build bundles only this adapter and the Shield source; Node.js 18 or later is required. Tests use fictional values and cover tools, session expiry, setup, CLI and stdio. No guaranteed directory ratings or certification.
 
-Projekt: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit
+Project: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit

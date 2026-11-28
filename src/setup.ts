@@ -6,7 +6,7 @@ export type Client = "claude" | "cursor" | "windsurf";
 export interface SetupEnvironment { home: string; platform: string; appData?: string }
 export interface SetupResult { client: Client; path: string; status: "preview" | "written" | "unchanged" | "not-found"; backup?: string }
 export const CLIENTS: readonly Client[] = ["claude", "cursor", "windsurf"];
-export const SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.1.2"] };
+export const SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.1.3"] };
 const MAX_CONFIG_BYTES = 1_000_000;
 
 export function configPath(client: Client, env: SetupEnvironment): string {
@@ -14,7 +14,7 @@ export function configPath(client: Client, env: SetupEnvironment): string {
   if (client === "windsurf") return join(env.home, ".codeium", "windsurf", "mcp_config.json");
   if (env.platform === "darwin") return join(env.home, "Library", "Application Support", "Claude", "claude_desktop_config.json");
   if (env.platform === "win32") {
-    if (!env.appData) throw new Error("APPDATA fehlt; Claude-Konfiguration nicht geändert.");
+    if (!env.appData) throw new Error("APPDATA is missing; Claude configuration was not changed.");
     return join(env.appData, "Claude", "claude_desktop_config.json");
   }
   return join(env.home, ".config", "Claude", "claude_desktop_config.json");
@@ -26,10 +26,10 @@ function object(value: unknown): value is Record<string, unknown> {
 
 export function mergeConfig(source: string): { content: string; unchanged: boolean } {
   let config: unknown;
-  try { config = JSON.parse(source); } catch { throw new Error("Ungültige JSON-Konfiguration; keine Änderung."); }
-  if (!object(config)) throw new Error("Konfiguration muss ein JSON-Objekt sein.");
+  try { config = JSON.parse(source); } catch { throw new Error("Invalid JSON configuration; no changes."); }
+  if (!object(config)) throw new Error("Configuration must be a JSON object.");
   const servers = config["mcpServers"] ?? {};
-  if (!object(servers)) throw new Error("mcpServers muss ein JSON-Objekt sein.");
+  if (!object(servers)) throw new Error("mcpServers must be a JSON object.");
   const existing = servers["promptaudit"];
   if (existing !== undefined) {
     if (object(existing) && existing["command"] === SERVER_CONFIG.command &&
@@ -37,7 +37,7 @@ export function mergeConfig(source: string): { content: string; unchanged: boole
       Object.keys(existing).every((key) => key === "command" || key === "args")) {
       return { content: source, unchanged: true };
     }
-    throw new Error("Abweichender PromptAudit-Eintrag vorhanden; keine Überschreibung.");
+    throw new Error("Conflicting PromptAudit entry exists; nothing overwritten.");
   }
   return { content: JSON.stringify({ ...config, mcpServers: { ...servers, promptaudit: SERVER_CONFIG } }, null, 2) + "\n", unchanged: false };
 }
@@ -46,7 +46,7 @@ function rejectSymlinks(path: string): void {
   let current = resolve(path);
   while (current !== parse(current).root) {
     try {
-      if (lstatSync(current).isSymbolicLink()) throw new Error("Symbolischer Link im Konfigurationspfad; keine Änderung.");
+      if (lstatSync(current).isSymbolicLink()) throw new Error("Symbolic link in configuration path; no changes.");
     } catch (error) {
       if (!object(error) || error["code"] !== "ENOENT") throw error;
     }
@@ -61,7 +61,7 @@ export function setupClient(client: Client, env: SetupEnvironment, write = false
   if (!explicit && !existsSync(dirname(path))) return { client, path, status: "not-found" };
   const present = existsSync(path);
   if (present && (!lstatSync(path).isFile() || lstatSync(path).size > MAX_CONFIG_BYTES)) {
-    throw new Error("Konfiguration ist keine kleine reguläre Datei; keine Änderung.");
+    throw new Error("Configuration is not a small regular file; no changes.");
   }
   const source = present ? readFileSync(path, "utf8") : "{}";
   const merged = mergeConfig(source);
@@ -70,7 +70,7 @@ export function setupClient(client: Client, env: SetupEnvironment, write = false
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   rejectSymlinks(path);
   if (existsSync(path) !== present || (present && readFileSync(path, "utf8") !== source)) {
-    throw new Error("Konfiguration wurde zwischenzeitlich geändert; bitte erneut prüfen.");
+    throw new Error("Configuration changed during setup; please review again.");
   }
   const suffix = randomUUID();
   const backup = present ? `${path}.promptaudit-backup-${suffix}` : undefined;

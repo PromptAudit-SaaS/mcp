@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
 <title id="title">PromptAudit MCP</title>
-<desc id="desc">Personendaten und bekannte Geheimnisse lokal maskieren. MCP über stdio und Terminal. Keine Laufzeit-Abhängigkeiten. MIT. Nur explizite Eingaben; Wiederherstellung gibt Originale an den Client zurück.</desc>
+<desc id="desc">Mask personal data and known secret patterns locally. MCP over stdio and CLI. Zero runtime dependencies. MIT. Explicit inputs only; restoration returns originals to the caller.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1424"/><stop offset="1" stop-color="#14233b"/></linearGradient>
 <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1e2f4a" stroke-width="1"/></pattern>
@@ -11,18 +11,18 @@
 <text x="72" y="84" font-family="DejaVu Sans Mono,monospace" font-size="15" fill="#7d93b5">GITHUB.COM/PROMPTAUDIT-SAAS/MCP · NPM @PROMPTAUDIT/MCP</text>
 <g transform="translate(72,120)"><path d="M40 0 L80 14 V48 C80 74 62 92 40 100 C18 92 0 74 0 48 V14 Z" fill="#d52b1e"/><path d="M34 30h12v14h14v12H46v14H34V56H20V44h14z" fill="#fff"/></g>
 <text x="176" y="183" font-family="DejaVu Sans,Arial,sans-serif" font-size="66" font-weight="700" fill="#fff">promptaudit<tspan fill="#5d7396"> / </tspan><tspan fill="#ff4d3d">mcp</tspan></text>
-<text x="176" y="228" font-family="DejaVu Sans,Arial,sans-serif" font-size="22" fill="#c4d1e6">Personendaten und bekannte Geheimnisse lokal maskieren.</text>
+<text x="176" y="228" font-family="DejaVu Sans,Arial,sans-serif" font-size="22" fill="#c4d1e6">Mask personal data and known secret patterns locally.</text>
 <rect x="72" y="266" width="1136" height="114" rx="8" fill="#08101d" stroke="#2a3f60"/>
 <g font-family="DejaVu Sans Mono,monospace" font-size="19">
-<text x="96" y="307" fill="#9fb0cc">Eingabe ›</text><text x="252" y="307" fill="#e6edf7">Kontakt jane@example.com · Projekt Orion</text>
-<text x="96" y="350" fill="#9fb0cc">Maskiert ›</text><text x="252" y="350" fill="#e6edf7">Kontakt <tspan fill="#ff6b5c">[EMAIL_1]</tspan> · Projekt <tspan fill="#ff6b5c">[TERM_1]</tspan></text>
+<text x="96" y="307" fill="#9fb0cc">Input ›</text><text x="252" y="307" fill="#e6edf7">Contact jane@example.com · Project Orion</text>
+<text x="96" y="350" fill="#9fb0cc">Masked ›</text><text x="252" y="350" fill="#e6edf7">Contact <tspan fill="#ff6b5c">[EMAIL_1]</tspan> · Project <tspan fill="#ff6b5c">[TERM_1]</tspan></text>
 </g>
-<text x="96" y="402" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" fill="#9fb0cc">Fiktives Beispiel · «Orion» als eigener Schutzbegriff hinterlegt</text>
+<text x="96" y="402" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" fill="#9fb0cc">Fictional example · “Orion” configured as a custom term</text>
 <g font-family="DejaVu Sans,Arial,sans-serif" text-anchor="middle">
-<g transform="translate(72,424)"><rect width="268" height="104" rx="8" fill="#101c30" stroke="#2a3f60"/><text x="134" y="48" font-size="36" font-weight="700" fill="#ff4d3d">0</text><text x="134" y="80" font-size="15" fill="#9fb0cc">LAUFZEIT-ABHÄNGIGKEITEN</text></g>
-<g transform="translate(361,424)"><rect width="268" height="104" rx="8" fill="#101c30" stroke="#2a3f60"/><text x="134" y="48" font-size="36" font-weight="700" fill="#ff4d3d">stdio</text><text x="134" y="80" font-size="15" fill="#9fb0cc">LOKALER MCP-SERVER</text></g>
-<g transform="translate(650,424)"><rect width="268" height="104" rx="8" fill="#101c30" stroke="#2a3f60"/><text x="134" y="48" font-size="36" font-weight="700" fill="#ff4d3d">CLI</text><text x="134" y="80" font-size="15" fill="#9fb0cc">TEXT · JSON · SCHUTZBEGRIFFE</text></g>
+<g transform="translate(72,424)"><rect width="268" height="104" rx="8" fill="#101c30" stroke="#2a3f60"/><text x="134" y="48" font-size="36" font-weight="700" fill="#ff4d3d">0</text><text x="134" y="80" font-size="15" fill="#9fb0cc">RUNTIME DEPENDENCIES</text></g>
+<g transform="translate(361,424)"><rect width="268" height="104" rx="8" fill="#101c30" stroke="#2a3f60"/><text x="134" y="48" font-size="36" font-weight="700" fill="#ff4d3d">stdio</text><text x="134" y="80" font-size="15" fill="#9fb0cc">LOCAL MCP SERVER</text></g>
+<g transform="translate(650,424)"><rect width="268" height="104" rx="8" fill="#101c30" stroke="#2a3f60"/><text x="134" y="48" font-size="36" font-weight="700" fill="#ff4d3d">CLI</text><text x="134" y="80" font-size="15" fill="#9fb0cc">TEXT · JSON · CUSTOM TERMS</text></g>
 <g transform="translate(939,424)"><rect width="268" height="104" rx="8" fill="#101c30" stroke="#2a3f60"/><text x="134" y="48" font-size="36" font-weight="700" fill="#f2c14e">MIT</text><text x="134" y="80" font-size="15" fill="#9fb0cc">OPEN SOURCE</text></g>
 </g>
-<text x="72" y="563" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" fill="#c4d1e6">Nur explizite Eingaben · Wiederherstellung gibt Originale an den Client zurück.</text>
+<text x="72" y="563" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" fill="#c4d1e6">Explicit inputs only · Restoration returns originals to the caller.</text>
 </svg>

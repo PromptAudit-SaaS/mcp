@@ -4,18 +4,18 @@ import { shield } from "./shield/index";
 import { clearSessions, handle, LIMITS, MAX_RPC_CHARACTERS, VERSION } from "./server";
 import { CLIENTS, setupClient, type Client } from "./setup";
 
-const HELP = `promptaudit-mcp ${VERSION} — lokale Maskierung von Personendaten und Geheimnissen
+const HELP = `promptaudit-mcp ${VERSION} — local masking of personal data and secrets
 
-Aufruf:
-  promptaudit-mcp                     MCP-Server über stdio starten
-  promptaudit-mcp mask [datei]         maskierten Text ausgeben (sonst Standardeingabe)
-  promptaudit-mcp scan [datei]         Kategorien als JSON; Status 1 bei Funden, 2 bei Fehlern
-  promptaudit-mcp init                 Einrichtungsvorschau, keine Änderung
+Usage:
+  promptaudit-mcp                     start the MCP server over stdio
+  promptaudit-mcp mask [file]         output masked text (stdin if no file is supplied)
+  promptaudit-mcp scan [file]         categories as JSON; exit 1 for matches, 2 for errors
+  promptaudit-mcp init                 preview setup without changes
   promptaudit-mcp init --client cursor|claude|windsurf|all [--write]
   promptaudit-mcp --version | --help
 
-Nur explizit übergebene Inhalte werden verarbeitet; keine automatische Abfangfunktion.
---write ändert die Konfiguration mit Sicherung. npx kann das Paket aus npm laden.`;
+Only explicitly supplied content is processed; no automatic interception.
+--write changes configuration with a backup. npx may download the package from npm.`;
 
 function read(file?: string): string {
   const fd = file ? openSync(file, "r") : 0;
@@ -27,11 +27,11 @@ function read(file?: string): string {
       const size = readSync(fd, chunk, 0, chunk.length, null);
       if (size === 0) break;
       total += size;
-      if (total > LIMITS.text * 4) throw new Error("Eingabegrenze überschritten.");
+      if (total > LIMITS.text * 4) throw new Error("Input limit exceeded.");
       chunks.push(chunk.subarray(0, size));
     }
     const source = Buffer.concat(chunks).toString("utf8");
-    if (source.length > LIMITS.text) throw new Error("Eingabegrenze überschritten.");
+    if (source.length > LIMITS.text) throw new Error("Input limit exceeded.");
     return source;
   } finally { if (file) closeSync(fd); }
 }
@@ -39,7 +39,7 @@ function read(file?: string): string {
 function serve(): void {
   let pending = "";
   let discarding = false;
-  const parseError = () => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Ungültige oder zu grosse JSON-Eingabe." } }) + "\n");
+  const parseError = () => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Invalid or oversized JSON input." } }) + "\n");
   const dispatch = (line: string) => {
     if (!line.trim()) return;
     try { const out = handle(JSON.parse(line)); if (out) process.stdout.write(JSON.stringify(out) + "\n"); }
@@ -74,22 +74,22 @@ function main(): void {
       if (args[i] === "--write") write = true;
       else if (args[i] === "--client") {
         const client = args[++i];
-        if (client !== "all" && !CLIENTS.some((candidate) => candidate === client)) throw new Error("Unbekannter Client.");
+        if (client !== "all" && !CLIENTS.some((candidate) => candidate === client)) throw new Error("Unknown client.");
         chosen = client as Client | "all";
-      } else throw new Error("Unbekannte Einrichtungsoption.");
+      } else throw new Error("Unknown setup option.");
     }
     const env = { home: homedir(), platform: process.platform, ...(process.env["APPDATA"] ? { appData: process.env["APPDATA"] } : {}) };
     const clients = chosen === "all" ? CLIENTS : [chosen];
     for (const client of clients) {
       const result = setupClient(client, env, write, chosen !== "all");
-      const labels = { preview: "Vorschau – keine Änderung", written: "Konfiguration gespeichert", unchanged: "Bereits konfiguriert", "not-found": "Kein Konfigurationsordner gefunden" };
+      const labels = { preview: "Preview – no changes", written: "Configuration saved", unchanged: "Already configured", "not-found": "No configuration directory found" };
       console.log(`${client}: ${labels[result.status]}`);
-      if (result.backup) console.log("Sicherung neben der ursprünglichen Konfiguration erstellt.");
+      if (result.backup) console.log("Backup created alongside the original configuration.");
     }
-    if (!write) console.log("Für Änderungen erneut mit --write aufrufen. Keine automatische Eingabemaskierung im Client.");
+    if (!write) console.log("Run again with --write to make changes. No automatic prompt masking in the client.");
     return;
   }
-  if (args.length > (command === "scan" || command === "mask" ? 1 : 0)) throw new Error("Zu viele Argumente.");
+  if (args.length > (command === "scan" || command === "mask" ? 1 : 0)) throw new Error("Too many arguments.");
   if (command === "mask" || command === "scan") {
     const result = shield(read(args[0]));
     if (command === "mask") process.stdout.write(result.masked);
@@ -97,6 +97,6 @@ function main(): void {
     return;
   }
   if (command === undefined || command === "serve") { serve(); return; }
-  throw new Error("Unbekannter Befehl.");
+  throw new Error("Unknown command.");
 }
-try { main(); } catch { console.error("Aufruf oder lokale Verarbeitung fehlgeschlagen; keine Eingabeinhalte ausgegeben. Hilfe: --help"); process.exitCode = 2; }
+try { main(); } catch { console.error("Invocation or local processing failed; no input contents disclosed. Help: --help"); process.exitCode = 2; }
