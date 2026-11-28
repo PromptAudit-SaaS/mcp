@@ -133,4 +133,6 @@ The build bundles only this adapter and the Shield source; Node.js 18 or later i
 
 Project: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit
 
-Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Vulnerability reporting: [SECURITY.md](SECURITY.md) · Distribution prerequisites: [Distribution review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/DISTRIBUTION.md) (development export required)
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Vulnerability reporting: [SECURITY.md](SECURITY.md) · Distribution prerequisites: [Distribution review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/DISTRIBUTION.md)
+
+Directory listing: [Glama](https://glama.ai/mcp/servers/PromptAudit-SaaS/mcp). Directory ratings are third-party observations, not certification or proof of complete protection.
