@@ -1,17 +1,17 @@
 # Enterprise integration and security review
 
-**Scope:** Published `@promptaudit/mcp` 0.1.3 and the **unpublished 0.1.4 release candidate**, local stdio transport. npm commands remain pinned to 0.1.3 until the 0.1.4 artifact is published and verified. This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
+**Scope:** Published `@promptaudit/mcp` **0.1.4**, local stdio transport. The npm artifact and active official MCP Registry entry were verified on 30 November 2026. This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
 
 ## 1. Decision summary
 
 Use PromptAudit MCP when explicitly supplied text or JSON string values need local, pattern-based masking. Use the CLI **before** sharing text with a model when originals must not enter the model context. Installing the MCP server does not intercept native file reads, shell commands, other tools, pasted text or network traffic.
 
-| Capability | Published 0.1.3 | Candidate 0.1.4 | Boundary |
+| Capability | Published 0.1.3 | Published 0.1.4 | Boundary |
 |---|---|---|---|
-| `mask_text`, `scan_text`, `mask_json` | Available | Included | Supplied input only; unsupported sensitive values may remain |
-| `restore_text`, `restore_json` | Available | Included | Returns originals to the client and potentially its model |
-| CLI `mask [file]`, `scan [file]` | Available | Included | Local text processing; no source rewrite |
-| Directory scan, `scan --staged`, `hook install` | Not available | Included | Candidate requires a separately built and reviewed local artifact |
+| `mask_text`, `scan_text`, `mask_json` | Available | Available | Supplied input only; unsupported sensitive values may remain |
+| `restore_text`, `restore_json` | Available | Available | Returns originals to the client and potentially its model |
+| CLI `mask [file]`, `scan [file]` | Available | Available | Local text processing; no source rewrite |
+| Directory scan, `scan --staged`, `hook install` | Not available | Available | Use the reviewed, preinstalled local artifact |
 | MCP file-reading or write-back tools | Not implemented | Not implemented | No `redact_file` or `write_rehydrated_file` |
 
 Do not configure invented `REDACT_*` variables, `--workspace-root`, or `--redact-stdin` flags. Custom terms are per-call tool arguments, not environment-based policy profiles.
@@ -47,7 +47,7 @@ See [client configuration](CLIENTS.md) for paths and vendor references. Merge in
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.1.3"]
+      "args": ["-y", "@promptaudit/mcp@0.1.4"]
     }
   }
 }
@@ -60,7 +60,7 @@ See [client configuration](CLIENTS.md) for paths and vendor references. Merge in
 The automatic `init --client claude` profile targets **Claude Desktop**, not Claude Code. Claude Code supports manual local stdio configuration:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.1.3
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.1.4
 ```
 
 Project scope writes `.mcp.json`; inspect the change and obtain required workspace approval. Do not overwrite an existing project configuration. Equivalent entry:
@@ -71,7 +71,7 @@ Project scope writes `.mcp.json`; inspect the change and obtain required workspa
     "promptaudit": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.1.3"]
+      "args": ["-y", "@promptaudit/mcp@0.1.4"]
     }
   }
 }
@@ -114,9 +114,9 @@ The example path must exist; this guide does not create it. Windows requires an 
 
 ## 6. Git checks: separate from model disclosure
 
-The 0.1.4 candidate contains bounded directory/staged scans and local pre-commit installation; publication is pending. **Do not use `npx @promptaudit/mcp@0.1.3 hook install`**: the published artifact has no such command.
+Published **0.1.4** contains bounded directory/staged scans and local pre-commit installation. Version 0.1.3 does not contain these commands. Use a reviewed, preinstalled local executable for hooks, never a commit-time package download.
 
-For a separately built and reviewed 0.1.4 candidate bundle only:
+For a reviewed local 0.1.4 bundle:
 
 ```sh
 node /absolute/path/to/local/cli.js scan --staged
@@ -137,13 +137,13 @@ Use fictional inputs, never production credentials or customer data. Record pack
 - Observe the client-visible tool input/output boundary: masking after model receipt is too late; restoration exposes originals.
 - Exercise JSON keys/numbers, unsupported formats, size limits and expired sessions. A negative match is not a clean-data guarantee.
 - If relying on client restrictions, check native reads, shell execution and other enabled tools separately; report untested access paths.
-- For candidate hooks, require real Git index/commit fixtures outside restricted sandboxes. A passing subset is not release validation.
+- For hooks, require real Git index/commit fixtures outside restricted sandboxes. A passing subset is not release validation.
 - Review actual tarball/provenance and network behaviour under the organisation's monitoring controls. Source review or dependency count alone is insufficient.
 
 No Claude Desktop/Claude Code end-to-end installation is certified by this document. Suitability under Swiss data protection, professional secrecy, GDPR or sector-specific rules requires assessment of the complete workflow, contracts and organisational controls.
 
 ## 8. Registry publication
 
-[`server.json`](../server.json) is a schema-validated submission descriptor, **not evidence of a published registry listing or endorsement**. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
+[`server.json`](../server.json) matches the **active 0.1.4 listing** in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), read back on 30 November 2026. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
 
 See [distribution review](DISTRIBUTION.md), [security reporting](../SECURITY.md), and the [official registry publishing guide](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx). Re-check publisher requirements at submission time. Do not describe provenance, SLSA levels or registry acceptance as completed without corresponding evidence.

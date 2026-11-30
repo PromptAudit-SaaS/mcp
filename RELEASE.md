@@ -1,8 +1,20 @@
 # Consolidated release checklist
 
-Published npm artifacts remain MCP **0.1.3** and Shield **0.1.2**. They are immutable. New source and community files on GitHub do not change those artifacts.
+Published npm artifacts are MCP **0.1.4** and Shield **0.1.2**. They are immutable. New source and community files on GitHub do not change those artifacts.
 
-## 0.1.4 candidate — 30 November 2026
+## 0.1.4 publication evidence — 30 November 2026
+
+- Immutable [GitHub release v0.1.4](https://github.com/PromptAudit-SaaS/mcp/releases/tag/v0.1.4), source `c584dee9fafb586d10a0b5ad1025026b88eaae77`.
+- [npm publication workflow](https://github.com/PromptAudit-SaaS/mcp/actions/runs/46360208493) completed successfully. npm latest is 0.1.4; its manifest carries `mcpName: io.github.PromptAudit-SaaS/mcp` and no runtime dependencies.
+- Downloaded npm tarball: eight allowlisted files, registry SHA-512 integrity matched. SHA-256: `68e658d18f7b30729d9868bfe793634dff69ec71b3784f94a66eb3eda81ab96f`. npm exposes a provenance attestation; this check does not claim an independently verified SLSA level.
+- Actual downloaded Node artifact: version/help including `hook install`, CLI masking with source preservation, category-only scans and exit 0/1/2, stdio initialization/five tools, custom-term text and numeric JSON mask/restore round trips passed with fictional data.
+- Standalone release-candidate CI on Node 22/24: 161 tests each, zero failures and zero skips, including all 13 real Git fixtures. Local protocol 0386: 151 passed, 13 sandbox Git-fixture skips, zero failures; these skips remain local coverage gaps.
+- [Separate Registry workflow](https://github.com/PromptAudit-SaaS/mcp/actions/runs/46360444935) completed with GitHub OIDC and Sigstore-verified pinned publisher v1.8.1. The [official Registry API](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) returned version 0.1.4, status `active`, latest, published at `2026-11-30T05:34:13.226488Z`. Inclusion is not certification or approval for regulated workloads.
+- No installed AI client or owner-machine OS-specific hook acceptance was performed. No Claude installation, Shield republish or website publication occurred.
+
+The following candidate notes are historical preparation evidence, not the current release status.
+
+## Historical 0.1.4 candidate preparation — 30 November 2026
 
 Package, CLI/stdio version, setup target and registry descriptor are aligned to **0.1.4**. This is preparation, not publication. The candidate includes bounded directory scans, full changed-index scans and preview-first local pre-commit installation. No pre-push hook or model-read interception is implemented. Existing masking formats and Shield version remain unchanged.
 

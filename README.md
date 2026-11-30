@@ -11,7 +11,7 @@ Local, reversible masking of personal data and developer secrets for MCP clients
 
 **Important:** Only explicitly supplied text is processed. Installing this server does not automatically intercept prompts or other tools. Masking later cannot undo disclosure of originals already sent to a model.
 
-**Release status:** This source prepares **0.1.4**; publication is pending. The npm examples below remain pinned to published **0.1.3** until the new artifact is verified. The 0.1.4 candidate installer pins 0.1.4; do not write client configuration from the candidate before that version is published.
+**Release status:** **0.1.4 is published on npm** and listed as active in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), verified on 30 November 2026. The downloaded npm artifact passed local CLI and stdio checks with fictional data. Registry inclusion is not certification or client approval; see [release evidence](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md).
 
 ## Example with fictional data
 
@@ -26,8 +26,8 @@ Contact [EMAIL_1]
 ## Setup: preview first, write explicitly
 
 ```bash
-npx @promptaudit/mcp@0.1.3 init
-npx @promptaudit/mcp@0.1.3 init --client cursor --write
+npx @promptaudit/mcp@0.1.4 init
+npx @promptaudit/mcp@0.1.4 init --client cursor --write
 ```
 
 Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an explicit selection, only existing configuration directories are considered; this does not check whether the application is installed or running. Explicit client selection may create its directory. Configuration is never changed without `--write`. Existing files receive a private backup alongside the original; unrelated servers are preserved. Conflicting PromptAudit entries, invalid JSON and symbolic links are rejected, not overwritten. When configuring multiple clients, earlier changes may remain if a later client has a conflict.
@@ -49,7 +49,7 @@ Alternatively, configure a stdio MCP client manually:
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.1.3"]
+      "args": ["-y", "@promptaudit/mcp@0.1.4"]
     }
   }
 }
@@ -62,12 +62,12 @@ Alternatively, configure a stdio MCP client manually:
 Claude Code uses manual stdio configuration; `init --client claude` targets Claude Desktop, not Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.1.3
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.1.4
 ```
 
 Review project configuration and client permissions before use. This command is documented against vendor guidance, not an end-to-end client certification. Installing a server does not prevent original text reaching a model through other tools.
 
-[Enterprise integration and security review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/ENTERPRISE.md) · [Client configuration](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/CLIENTS.md) · [Registry submission descriptor](https://github.com/PromptAudit-SaaS/mcp/blob/main/server.json) (not a published listing).
+[Enterprise integration and security review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/ENTERPRISE.md) · [Client configuration](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/CLIENTS.md) · [Registry submission descriptor](https://github.com/PromptAudit-SaaS/mcp/blob/main/server.json) · [Official MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp).
 
 ## Tools and data flow
 
@@ -107,9 +107,9 @@ promptaudit-mcp scan fixture.txt
 
 Useful as a local building block for text preparation, support logs and Git diffs. Non-developers can also use a compatible MCP client; the data flow, not the profession, determines suitability. Lovable or web chats can receive text already masked locally, but there is no direct automatic integration with this stdio server.
 
-### 0.1.4 candidate: directory and staged checks
+### 0.1.4: directory and staged checks
 
-The following commands are included in the 0.1.4 release candidate, **not available in the published 0.1.3 artifact**. Build the development source before testing them locally; do not use an older npm version for these commands.
+The following commands are included in published **0.1.4**, not in 0.1.3. Install and review the exact npm artifact locally before use. Hooks require a fixed local executable, not a runtime `npx` download.
 
 ```sh
 node /absolute/path/to/local/cli.js scan ./config
