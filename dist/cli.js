@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // src/cli.ts
-import { closeSync, openSync, readSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
+import { resolve as resolve4 } from "node:path";
 
 // src/shield/validators.ts
 var digitsOf = (s) => s.replace(/\D/g, "");
@@ -57,7 +58,7 @@ function isValidAbaRouting(raw) {
   return sum % 10 === 0;
 }
 
-// src/shield/index.ts
+// src/shield/engine.ts
 var DEFAULT_DETECTORS = [
   { category: "PRIVATE_KEY", pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g },
   { category: "DATABASE_URL", pattern: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps):\/\/[^\s"'<>/@]+:[^\s"'<>/@]+@[^\s"'<>]+/gi },
@@ -104,9 +105,444 @@ function shield(text, detectors = DEFAULT_DETECTORS) {
 function unshield(text, map) {
   return text.replace(/\[[A-Z_]+_\d+\]/g, (ph) => map.get(ph) ?? ph);
 }
+// src/shield/custom-terms.ts
+var word = (char) => char !== undefined && /[\p{L}\p{N}\p{M}_]/u.test(char);
+
+class CustomTermMatcher {
+  options;
+  nodes = [{ next: new Map, fail: 0, output: [] }];
+  terms = [];
+  constructor(terms, options = {}) {
+    this.options = options;
+    if (terms.length > 1000)
+      throw new RangeError("At most 1000 custom terms.");
+    const unique = new Set;
+    for (const term of terms) {
+      if (!term || term.length > 256)
+        throw new RangeError("Terms must contain 1–256 UTF-16 units.");
+      const chars = Array.from(term);
+      const folded = chars.map((c) => this.fold(c));
+      const key = JSON.stringify(folded);
+      if (unique.has(key))
+        continue;
+      unique.add(key);
+      const id = this.terms.length;
+      this.terms.push(chars);
+      let state = 0;
+      for (const char of folded) {
+        const node = this.node(state);
+        let next = node.next.get(char);
+        if (next === undefined) {
+          next = this.nodes.length;
+          node.next.set(char, next);
+          this.nodes.push({ next: new Map, fail: 0, output: [] });
+        }
+        state = next;
+      }
+      this.node(state).output.push(id);
+    }
+    const queue = [...this.node(0).next.values()];
+    for (let head = 0;head < queue.length; head++) {
+      const state = queue[head];
+      if (state === undefined)
+        throw new Error("Invalid trie.");
+      for (const [char, target] of this.node(state).next) {
+        queue.push(target);
+        let fallback = this.node(state).fail;
+        while (fallback && !this.node(fallback).next.has(char))
+          fallback = this.node(fallback).fail;
+        const fail = this.node(fallback).next.get(char) ?? 0;
+        this.node(target).fail = fail;
+        this.node(target).output.push(...this.node(fail).output);
+      }
+    }
+  }
+  fold(char) {
+    return this.options.caseInsensitive === false ? char : char.toLowerCase();
+  }
+  node(index) {
+    const node = this.nodes[index];
+    if (!node)
+      throw new Error("Invalid trie.");
+    return node;
+  }
+  findMatches(text) {
+    if (text.length > 1048576)
+      throw new RangeError("Text limit exceeded.");
+    const chars = Array.from(text);
+    const offsets = [0];
+    for (const char of chars)
+      offsets.push((offsets.at(-1) ?? 0) + char.length);
+    const best = new Map;
+    let state = 0, candidates = 0;
+    for (let i = 0;i < chars.length; i++) {
+      const raw = chars[i];
+      if (raw === undefined)
+        continue;
+      const char = this.fold(raw);
+      while (state && !this.node(state).next.has(char))
+        state = this.node(state).fail;
+      state = this.node(state).next.get(char) ?? 0;
+      for (const id of this.node(state).output) {
+        if (++candidates > 1e5)
+          throw new RangeError("Match budget exceeded.");
+        const term = this.terms[id];
+        if (!term)
+          throw new Error("Invalid term.");
+        const start = i + 1 - term.length;
+        if (this.options.wholeWords !== false && (word(term[0]) && word(chars[start - 1]) || word(term.at(-1)) && word(chars[i + 1])))
+          continue;
+        best.set(start, Math.max(best.get(start) ?? 0, i + 1));
+      }
+    }
+    const result = [];
+    for (let i = 0;i < chars.length; ) {
+      const end = best.get(i);
+      if (end === undefined) {
+        i++;
+        continue;
+      }
+      const startOffset = offsets[i], endOffset = offsets[end];
+      if (startOffset === undefined || endOffset === undefined)
+        throw new Error("Invalid offset.");
+      result.push({ start: startOffset, end: endOffset });
+      i = end;
+    }
+    return result;
+  }
+}
+
+// src/shield/stream.ts
+class RestoreParser {
+  vault;
+  pending = "";
+  prefixes = new Set;
+  constructor(vault, limit = 256) {
+    this.vault = vault;
+    if (!Number.isInteger(limit) || limit < 8 || limit > 4096) {
+      throw new RangeError("maxBufferSize must be an integer between 8 and 4096.");
+    }
+    for (const key of vault.keys()) {
+      if (!/^\[[A-Z_]+_\d+\]$/.test(key) || key.length > limit) {
+        throw new RangeError("Map keys must be supported placeholders fitting maxBufferSize.");
+      }
+      for (let i = 1;i < key.length; i++)
+        this.prefixes.add(key.slice(0, i));
+    }
+  }
+  push(chunk) {
+    if (this.prefixes.size === 0)
+      return chunk;
+    let out = "";
+    for (const char of chunk) {
+      const candidate = this.pending + char;
+      const original = this.vault.get(candidate);
+      if (original !== undefined) {
+        out += original;
+        this.pending = "";
+      } else if (this.prefixes.has(candidate)) {
+        this.pending = candidate;
+      } else {
+        out += this.pending;
+        this.pending = "";
+        if (this.prefixes.has(char))
+          this.pending = char;
+        else
+          out += char;
+      }
+    }
+    return out;
+  }
+  finish() {
+    const tail = this.pending;
+    this.pending = "";
+    return tail;
+  }
+  clear() {
+    this.pending = "";
+    this.prefixes.clear();
+  }
+}
+function managedTransform(transformer, cleanup, signal) {
+  const native = new TransformStream(transformer);
+  const reader = native.readable.getReader();
+  const writer = native.writable.getWriter();
+  let ended = false;
+  let outputController;
+  let writableController;
+  const end = () => {
+    if (ended)
+      return;
+    ended = true;
+    signal?.removeEventListener("abort", abort);
+    writableController?.signal.removeEventListener("abort", writableAbort);
+    cleanup();
+  };
+  const abort = () => {
+    const reason = signal?.reason ?? new Error("Stream aborted.");
+    outputController?.error(reason);
+    end();
+    Promise.allSettled([reader.cancel(reason), writer.abort(reason)]);
+  };
+  const writableAbort = () => {
+    const reason = writableController?.signal.reason ?? new Error("Stream aborted.");
+    outputController?.error(reason);
+    end();
+    Promise.allSettled([reader.cancel(reason), writer.abort(reason)]);
+  };
+  const readable = new ReadableStream({
+    start(controller) {
+      outputController = controller;
+    },
+    async pull(controller) {
+      try {
+        const result = await reader.read();
+        if (result.done) {
+          end();
+          controller.close();
+        } else
+          controller.enqueue(result.value);
+      } catch (error) {
+        end();
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      end();
+      await Promise.allSettled([reader.cancel(reason), writer.abort(reason)]);
+    }
+  }, { highWaterMark: 0 });
+  const writable = new WritableStream({
+    start(controller) {
+      writableController = controller;
+      controller.signal.addEventListener("abort", writableAbort, { once: true });
+    },
+    async write(chunk) {
+      if (ended)
+        throw new Error("Stream has terminated.");
+      try {
+        await writer.write(chunk);
+      } catch (error) {
+        end();
+        throw error;
+      }
+    },
+    async close() {
+      try {
+        await writer.close();
+      } finally {
+        end();
+      }
+    },
+    async abort(reason) {
+      end();
+      await writer.abort(reason);
+    }
+  });
+  signal?.addEventListener("abort", abort, { once: true });
+  if (signal?.aborted)
+    abort();
+  return { readable, writable };
+}
+function createUnshieldStream(vault, options = {}) {
+  const parser = new RestoreParser(vault, options.maxBufferSize);
+  return managedTransform({
+    transform(chunk, controller) {
+      const text = parser.push(chunk);
+      if (text)
+        controller.enqueue(text);
+    },
+    flush(controller) {
+      const tail = parser.finish();
+      if (tail)
+        controller.enqueue(tail);
+    }
+  }, () => {
+    parser.clear();
+    if (options.clearVaultOnTerminate)
+      vault.clear();
+  }, options.signal);
+}
+
+// src/shield/session.ts
+function createMaskSession(reservedTexts, options = {}) {
+  const reserved = reservedTexts.map(normalize).join(`
+`);
+  if (reserved.length > 1048576)
+    throw new RangeError("Request text limit exceeded.");
+  const matcher = new CustomTermMatcher(options.customTerms ?? [], options);
+  const vault = new Map, reverse = new Map;
+  const counts = {};
+  const counters = {};
+  let active = true;
+  const guard = () => {
+    if (!active)
+      throw new Error("Shield session has been cleared.");
+  };
+  const token = (value, category) => {
+    const known = reverse.get(value);
+    if (known !== undefined)
+      return known;
+    if (vault.size >= 1e4)
+      throw new RangeError("Placeholder limit exceeded.");
+    let n = counters[category] ?? 0, key;
+    do {
+      key = `[${category}_${++n}]`;
+    } while (reserved.includes(key) || vault.has(key));
+    counters[category] = n;
+    counts[category] = (counts[category] ?? 0) + 1;
+    vault.set(key, value);
+    reverse.set(value, key);
+    return key;
+  };
+  return {
+    counts,
+    mask(text) {
+      guard();
+      let masked = normalize(text);
+      if (masked.length > 1048576)
+        throw new RangeError("Text limit exceeded.");
+      for (const d of options.detectors ?? DEFAULT_DETECTORS) {
+        masked = masked.replace(new RegExp(d.pattern.source, d.pattern.flags), (value) => d.validate && !d.validate(value) ? value : token(value, d.category));
+      }
+      masked = masked.split(/(\[[A-Z_]+_\d+\])/g).map((segment) => {
+        if (/^\[[A-Z_]+_\d+\]$/.test(segment))
+          return segment;
+        let out = "", cursor = 0;
+        for (const match of matcher.findMatches(segment)) {
+          out += segment.slice(cursor, match.start) + token(segment.slice(match.start, match.end), "TERM");
+          cursor = match.end;
+        }
+        return out + segment.slice(cursor);
+      }).join("");
+      return masked;
+    },
+    restore(text) {
+      guard();
+      return text.replace(/\[[A-Z_]+_\d+\]/g, (key) => vault.get(key) ?? key);
+    },
+    parser() {
+      guard();
+      return new RestoreParser(vault);
+    },
+    createRestoreStream(options = {}) {
+      guard();
+      if (options.clearVaultOnTerminate)
+        throw new TypeError("Use session.clear().");
+      return createUnshieldStream(vault, options);
+    },
+    clear() {
+      active = false;
+      vault.clear();
+      reverse.clear();
+    }
+  };
+}
+
+// src/shield/facade.ts
+function shield2(text, options = DEFAULT_DETECTORS) {
+  if (Array.isArray(options))
+    return shield(text, options);
+  const session = createMaskSession([text], options);
+  try {
+    const masked = session.mask(text);
+    const map = new Map;
+    for (const token of masked.match(/\[[A-Z_]+_\d+\]/g) ?? []) {
+      const original = session.restore(token);
+      if (original !== token)
+        map.set(token, original);
+    }
+    return { masked, map, counts: session.counts };
+  } finally {
+    session.clear();
+  }
+}
+// src/shield/tool-calls.ts
+function transformSerializedJson(raw, transform, options = {}) {
+  if (raw.length > 1048576)
+    throw new RangeError("JSON text limit exceeded.");
+  JSON.parse(raw);
+  let depth = 0, strings = 0;
+  const maxDepth = options.maxDepth ?? 64;
+  if (!Number.isInteger(maxDepth) || maxDepth < 1 || maxDepth > 128)
+    throw new RangeError("Invalid JSON depth.");
+  let out = "", cursor = 0;
+  for (let i = 0;i < raw.length; i++) {
+    const char = raw[i];
+    if (char === "{" || char === "[") {
+      if (++depth > maxDepth)
+        throw new RangeError("JSON depth exceeded.");
+    } else if (char === "}" || char === "]")
+      depth--;
+    else if (char === '"') {
+      const start = i++;
+      for (;i < raw.length; i++) {
+        if (raw[i] === "\\")
+          i++;
+        else if (raw[i] === '"')
+          break;
+      }
+      if (++strings > 50000)
+        throw new RangeError("JSON string budget exceeded.");
+      let next = i + 1;
+      while (/\s/.test(raw[next] ?? "") && next < raw.length)
+        next++;
+      if (raw[next] !== ":") {
+        const literal = raw.slice(start, i + 1);
+        const value = JSON.parse(literal);
+        if (typeof value !== "string")
+          throw new TypeError("Invalid string.");
+        const masked = transform(value);
+        out += raw.slice(cursor, start) + (masked === value ? literal : JSON.stringify(masked));
+        cursor = i + 1;
+      }
+    }
+  }
+  return out + raw.slice(cursor);
+}
+// src/masking.ts
+var TERM_LIMITS = { count: 1000, length: 256 };
+function customTerms(value) {
+  if (value === undefined)
+    return;
+  if (!Array.isArray(value) || value.length > TERM_LIMITS.count)
+    throw new TypeError("Invalid terms.");
+  const terms = [];
+  for (const item of value) {
+    if (typeof item !== "string" || item.length < 1 || item.length > TERM_LIMITS.length)
+      throw new TypeError("Invalid term.");
+    terms.push(item);
+  }
+  return terms;
+}
+function maskInput(source, json, terms) {
+  if (!json)
+    return terms === undefined ? shield2(source) : shield2(source, { customTerms: terms });
+  const reserved = [];
+  transformSerializedJson(source, (value) => {
+    reserved.push(value);
+    return value;
+  });
+  const session = createMaskSession(reserved, terms === undefined ? {} : { customTerms: terms });
+  try {
+    const map = new Map;
+    const masked = transformSerializedJson(source, (value) => {
+      const result = session.mask(value);
+      for (const token of result.match(/\[[A-Z_]+_\d+\]/g) ?? []) {
+        const original = session.restore(token);
+        if (original !== token)
+          map.set(token, original);
+      }
+      return result;
+    });
+    return { masked, map, counts: session.counts };
+  } finally {
+    session.clear();
+  }
+}
 
 // src/server.ts
-var VERSION = "0.1.1";
+var VERSION = "0.1.4";
 var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, storedCharacters: 8000000 };
 var MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16384;
 var sessions = new Map;
@@ -133,54 +569,76 @@ function object(value) {
 }
 function text(value, field, max = LIMITS.text) {
   if (typeof value !== "string" || value.length > max)
-    throw new Error(`Ungültiges Feld: ${field}.`);
+    throw new Error(`Invalid field: ${field}.`);
   return value;
 }
-var summary = (counts) => Object.entries(counts).map(([key, count]) => `${key}: ${count}`).join(", ") || "keine";
+var summary = (counts) => Object.entries(counts).map(([key, count]) => `${key}: ${count}`).join(", ") || "none";
+var termsSchema = { type: "array", maxItems: TERM_LIMITS.count, items: { type: "string", minLength: 1, maxLength: TERM_LIMITS.length }, description: "Custom terms for this call only; up to 1000 terms of 1–256 UTF-16 code units each. Whole words, case-insensitive; no regular expressions." };
 var TOOLS = [
   {
     name: "mask_text",
-    description: "Maskiert explizit übergebenen Text lokal mit Platzhaltern. Musterbasiert, keine automatische Abfangfunktion. Originale bleiben bis zum Sitzungsablauf im lokalen Prozess; Ausgabe enthält nur maskierten Text, Kategorien und Sitzungsreferenz.",
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Klartext, der maskiert werden soll. Nur dieser Text wird verarbeitet; er verlässt den lokalen Prozess nicht." } }, required: ["text"], additionalProperties: false },
-    annotations: { title: "Text maskieren", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    description: "Locally masks explicitly supplied text with placeholders. Pattern-based, no automatic interception. Originals remain in the local process until session expiry; output contains masked text, categories and a session reference, not the mapping.",
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to mask. Only this text is processed; the package itself makes no network calls. The calling client may already have received the input." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
+    annotations: { title: "Mask text", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "scan_text",
-    description: "Zählt erkannte sensible Kategorien im übergebenen Text, ohne Fundwerte zurückzugeben. Keine Speicherung der Zuordnungen; keine Garantie, dass unerkannte Geheimnisse fehlen.",
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Klartext, der nur untersucht wird. Es gehen ausschliesslich Kategorien und Anzahlen in die Antwort." } }, required: ["text"], additionalProperties: false },
-    annotations: { title: "Text untersuchen", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    description: "Counts detected sensitive categories in supplied text without returning matched values. Does not retain mappings; no guarantee that undetected secrets are absent.",
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to scan only. The response contains categories and counts, not matched values." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
+    annotations: { title: "Scan text", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "restore_text",
-    description: "Stellt Originale für eine gültige lokale Sitzung wieder her. ACHTUNG: Die Ausgabe enthält Originale und ist für den aufrufenden Client und gegebenenfalls sein Modell sichtbar. Für rein lokale Wiederherstellung die Shield-Bibliothek ausserhalb des Modellkontexts verwenden.",
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Maskierter Text mit Platzhaltern aus einer früheren mask_text-Ausgabe." }, session_id: { type: "string", maxLength: 64, description: "Sitzungsreferenz aus derselben mask_text-Ausgabe; gilt nur im lokalen Prozess und verfällt spätestens nach 60 Minuten." } }, required: ["text", "session_id"], additionalProperties: false },
-    annotations: { title: "Originale wiederherstellen", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    description: "Restores originals for a valid local session. WARNING: output contains originals visible to the calling client and potentially its model. For exclusively local restoration, use the Shield library outside the model context.",
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Masked text with placeholders from an earlier mask_text result." }, session_id: { type: "string", maxLength: 64, description: "Session reference from that mask_text result; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["text", "session_id"], additionalProperties: false },
+    annotations: { title: "Restore originals", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
 ];
+var JSON_TOOLS = [
+  {
+    name: "mask_json",
+    description: "Locally masks string values in explicitly supplied JSON. Keys, number lexemes and structure stay unchanged and unprotected; invalid or excessively nested JSON is rejected.",
+    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Serialized JSON, not an object; only string values are masked. Do not place secrets in keys or numbers." }, custom_terms: termsSchema }, required: ["json"], additionalProperties: false },
+    annotations: { title: "Mask JSON values", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  },
+  {
+    name: "restore_json",
+    description: "Restores JSON string values with correct escaping. WARNING: originals become visible to the client and potentially its model.",
+    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Valid serialized JSON with placeholders; keys and numbers stay unchanged." }, session_id: { type: "string", maxLength: 64, description: "Local session reference; expires no later than 60 minutes after creation." } }, required: ["json", "session_id"], additionalProperties: false },
+    annotations: { title: "Restore JSON originals", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }
+];
+var ALL_TOOLS = [...TOOLS, ...JSON_TOOLS];
 var failure = (message) => ({ isError: true, content: [{ type: "text", text: message }] });
 function callTool(name, input) {
   prune();
-  if (!TOOLS.some((tool) => tool.name === name))
-    return failure("Unbekanntes Werkzeug.");
-  const fields = name === "restore_text" ? ["text", "session_id"] : ["text"];
+  if (!ALL_TOOLS.some((tool) => tool.name === name))
+    return failure("Unknown tool.");
+  const json = name === "mask_json" || name === "restore_json";
+  const restoring = name === "restore_text" || name === "restore_json";
+  const field = json ? "json" : "text";
+  const fields = restoring ? [field, "session_id"] : [field, "custom_terms"];
   if (!object(input) || Object.keys(input).some((key) => !fields.includes(key)))
-    return failure("Ungültige Werkzeugargumente.");
+    return failure("Invalid tool arguments.");
   try {
-    const source = text(input["text"], "text");
-    if (name === "restore_text") {
+    const source = text(input[field], field);
+    if (restoring) {
       const session = sessions.get(text(input["session_id"], "session_id", 64));
       if (!session)
-        return failure("Unbekannte oder abgelaufene Sitzung.");
-      return { content: [{ type: "text", text: unshield(source, session.map) }] };
+        return failure("Unknown or expired session.");
+      const restored = json ? transformSerializedJson(source, (value) => unshield(value, session.map)) : unshield(source, session.map);
+      return { content: [{ type: "text", text: restored }] };
     }
-    const result = shield(source);
-    if (name === "scan_text")
-      return { content: [{ type: "text", text: `Erkannt: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: result.map.size === 0 } };
+    const result = maskInput(source, json, customTerms(input["custom_terms"]));
+    if (name === "scan_text") {
+      result.map.clear();
+      return { content: [{ type: "text", text: `Detected: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: Object.keys(result.counts).length === 0 } };
+    }
     const size = [...result.map].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
     while (sessions.size >= LIMITS.sessions || storedCharacters + size > LIMITS.storedCharacters) {
       const oldest = sessions.keys().next().value;
       if (oldest === undefined)
-        return failure("Lokale Speichergrenze erreicht.");
+        return failure("Local memory limit reached.");
       remove(oldest);
     }
     const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -189,13 +647,13 @@ function callTool(name, input) {
     storedCharacters += size;
     return { content: [{ type: "text", text: result.masked }], structuredContent: { masked: result.masked, session_id: id, counts: result.counts } };
   } catch {
-    return failure("Ungültige Eingabe oder lokale Verarbeitung fehlgeschlagen.");
+    return failure("Invalid input or local processing failed.");
   }
 }
 function handle(input) {
   const valid = object(input) && input["jsonrpc"] === "2.0" && typeof input["method"] === "string" && (input["id"] === undefined || input["id"] === null || typeof input["id"] === "string" || typeof input["id"] === "number" && Number.isFinite(input["id"])) && (input["params"] === undefined || object(input["params"]));
   if (!valid)
-    return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Ungültige JSON-RPC-Anfrage." } };
+    return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid JSON-RPC request." } };
   if (input["id"] === undefined)
     return null;
   const id = input["id"];
@@ -205,18 +663,18 @@ function handle(input) {
     case "initialize": {
       const requested = params["protocolVersion"];
       const versions = ["2024-11-05", "2025-03-26", "2025-06-18"];
-      return ok({ protocolVersion: typeof requested === "string" && versions.includes(requested) ? requested : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "promptaudit", title: "PromptAudit Shield", version: VERSION }, instructions: "Nur explizit übergebene Inhalte werden maskiert; keine automatische Abfangfunktion. restore_text gibt Originale an den aufrufenden Client zurück. Sitzungen verfallen spätestens 60 Minuten nach Erstellung oder früher bei Speicherverdrängung." });
+      return ok({ protocolVersion: typeof requested === "string" && versions.includes(requested) ? requested : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "promptaudit", title: "PromptAudit Shield", version: VERSION }, instructions: "Only explicitly supplied content is masked; no automatic interception. restore_text and restore_json return originals to the calling client. Sessions expire within 60 minutes after creation or earlier on memory eviction." });
     }
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({ tools: TOOLS });
+      return ok({ tools: ALL_TOOLS });
     case "tools/call":
       if (typeof params["name"] !== "string")
-        return { jsonrpc: "2.0", id, error: { code: -32602, message: "Werkzeugname fehlt." } };
+        return { jsonrpc: "2.0", id, error: { code: -32602, message: "Tool name missing." } };
       return ok(callTool(params["name"], params["arguments"] ?? {}));
     default:
-      return { jsonrpc: "2.0", id, error: { code: -32601, message: "Unbekannte Methode." } };
+      return { jsonrpc: "2.0", id, error: { code: -32601, message: "Unknown method." } };
   }
 }
 
@@ -225,7 +683,7 @@ import { lstatSync, existsSync, readFileSync, mkdirSync, writeFileSync, renameSy
 import { dirname, join, resolve, parse } from "node:path";
 import { randomUUID } from "node:crypto";
 var CLIENTS = ["claude", "cursor", "windsurf"];
-var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.1.1"] };
+var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.1.4"] };
 var MAX_CONFIG_BYTES = 1e6;
 function configPath(client, env) {
   if (client === "cursor")
@@ -236,7 +694,7 @@ function configPath(client, env) {
     return join(env.home, "Library", "Application Support", "Claude", "claude_desktop_config.json");
   if (env.platform === "win32") {
     if (!env.appData)
-      throw new Error("APPDATA fehlt; Claude-Konfiguration nicht geändert.");
+      throw new Error("APPDATA is missing; Claude configuration was not changed.");
     return join(env.appData, "Claude", "claude_desktop_config.json");
   }
   return join(env.home, ".config", "Claude", "claude_desktop_config.json");
@@ -249,19 +707,19 @@ function mergeConfig(source) {
   try {
     config = JSON.parse(source);
   } catch {
-    throw new Error("Ungültige JSON-Konfiguration; keine Änderung.");
+    throw new Error("Invalid JSON configuration; no changes.");
   }
   if (!object2(config))
-    throw new Error("Konfiguration muss ein JSON-Objekt sein.");
+    throw new Error("Configuration must be a JSON object.");
   const servers = config["mcpServers"] ?? {};
   if (!object2(servers))
-    throw new Error("mcpServers muss ein JSON-Objekt sein.");
+    throw new Error("mcpServers must be a JSON object.");
   const existing = servers["promptaudit"];
   if (existing !== undefined) {
     if (object2(existing) && existing["command"] === SERVER_CONFIG.command && JSON.stringify(existing["args"]) === JSON.stringify(SERVER_CONFIG.args) && Object.keys(existing).every((key) => key === "command" || key === "args")) {
       return { content: source, unchanged: true };
     }
-    throw new Error("Abweichender PromptAudit-Eintrag vorhanden; keine Überschreibung.");
+    throw new Error("Conflicting PromptAudit entry exists; nothing overwritten.");
   }
   return { content: JSON.stringify({ ...config, mcpServers: { ...servers, promptaudit: SERVER_CONFIG } }, null, 2) + `
 `, unchanged: false };
@@ -271,7 +729,7 @@ function rejectSymlinks(path) {
   while (current !== parse(current).root) {
     try {
       if (lstatSync(current).isSymbolicLink())
-        throw new Error("Symbolischer Link im Konfigurationspfad; keine Änderung.");
+        throw new Error("Symbolic link in configuration path; no changes.");
     } catch (error) {
       if (!object2(error) || error["code"] !== "ENOENT")
         throw error;
@@ -286,7 +744,7 @@ function setupClient(client, env, write = false, explicit = false) {
     return { client, path, status: "not-found" };
   const present = existsSync(path);
   if (present && (!lstatSync(path).isFile() || lstatSync(path).size > MAX_CONFIG_BYTES)) {
-    throw new Error("Konfiguration ist keine kleine reguläre Datei; keine Änderung.");
+    throw new Error("Configuration is not a small regular file; no changes.");
   }
   const source = present ? readFileSync(path, "utf8") : "{}";
   const merged = mergeConfig(source);
@@ -297,7 +755,7 @@ function setupClient(client, env, write = false, explicit = false) {
   mkdirSync(dirname(path), { recursive: true, mode: 448 });
   rejectSymlinks(path);
   if (existsSync(path) !== present || present && readFileSync(path, "utf8") !== source) {
-    throw new Error("Konfiguration wurde zwischenzeitlich geändert; bitte erneut prüfen.");
+    throw new Error("Configuration changed during setup; please review again.");
   }
   const suffix = randomUUID();
   const backup = present ? `${path}.promptaudit-backup-${suffix}` : undefined;
@@ -314,47 +772,286 @@ function setupClient(client, env, write = false, explicit = false) {
   return { client, path, status: "written", ...backup ? { backup } : {} };
 }
 
-// src/cli.ts
-var HELP = `promptaudit-mcp ${VERSION} — lokale Maskierung von Personendaten und Geheimnissen
-
-Aufruf:
-  promptaudit-mcp                     MCP-Server über stdio starten
-  promptaudit-mcp mask [datei]         maskierten Text ausgeben (sonst Standardeingabe)
-  promptaudit-mcp scan [datei]         Kategorien als JSON; Status 1 bei Funden, 2 bei Fehlern
-  promptaudit-mcp init                 Einrichtungsvorschau, keine Änderung
-  promptaudit-mcp init --client cursor|claude|windsurf|all [--write]
-  promptaudit-mcp --version | --help
-
-Nur explizit übergebene Inhalte werden verarbeitet; keine automatische Abfangfunktion.
---write ändert die Konfiguration mit Sicherung. npx kann das Paket aus npm laden.`;
-function read(file) {
-  const fd = file ? openSync(file, "r") : 0;
+// src/scan.ts
+import { closeSync, constants, fstatSync, lstatSync as lstatSync2, openSync, readSync, opendirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { dirname as dirname2, join as join2, parse as parse2, resolve as resolve2 } from "node:path";
+var SCAN_LIMITS = { files: 128, entries: 4096, depth: 16, bytes: 4000000, characters: 1e6, totalBytes: 8000000 };
+function git(args, cwd, maxBuffer = SCAN_LIMITS.bytes) {
+  const result = spawnSync("git", ["--no-pager", ...args], {
+    cwd,
+    encoding: "buffer",
+    timeout: 1e4,
+    maxBuffer,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  if (result.error || result.status !== 0)
+    throw new Error("Local Git operation failed.");
+  return result.stdout;
+}
+function rejectSymlinks2(path) {
+  let current = resolve2(path);
+  while (true) {
+    try {
+      if (lstatSync2(current).isSymbolicLink())
+        throw new Error("Symbolic links are not inspected or modified.");
+    } catch (error) {
+      if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
+        throw error;
+    }
+    if (current === parse2(current).root)
+      return;
+    current = dirname2(current);
+  }
+}
+function decodeText(data) {
+  if (data.length > SCAN_LIMITS.bytes || data.includes(0))
+    throw new Error("Unsupported or excessive input.");
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(data);
+  if (text.length > SCAN_LIMITS.characters)
+    throw new Error("Character limit exceeded.");
+  return text;
+}
+function readText(file) {
+  if (file !== undefined) {
+    rejectSymlinks2(file);
+    const stat = lstatSync2(file);
+    if (!stat.isFile() || stat.size > SCAN_LIMITS.bytes)
+      throw new Error("Input is not a bounded regular file.");
+  }
+  const fd = file === undefined ? 0 : openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   const chunks = [];
-  let total = 0;
+  let bytes = 0;
   try {
+    if (file !== undefined && !fstatSync(fd).isFile())
+      throw new Error("Input is not a regular file.");
     while (true) {
       const chunk = Buffer.alloc(16384);
       const size = readSync(fd, chunk, 0, chunk.length, null);
       if (size === 0)
         break;
-      total += size;
-      if (total > LIMITS.text * 4)
-        throw new Error("Eingabegrenze überschritten.");
+      bytes += size;
+      if (bytes > SCAN_LIMITS.bytes)
+        throw new Error("Input limit exceeded.");
       chunks.push(chunk.subarray(0, size));
     }
-    const source = Buffer.concat(chunks).toString("utf8");
-    if (source.length > LIMITS.text)
-      throw new Error("Eingabegrenze überschritten.");
-    return source;
+    return { text: decodeText(Buffer.concat(chunks)), bytes };
   } finally {
-    if (file)
+    if (file !== undefined)
       closeSync(fd);
   }
 }
+function collector() {
+  const counts = {};
+  let bytes = 0;
+  let files = 0;
+  return {
+    add(source, size) {
+      bytes += size;
+      files++;
+      if (bytes > SCAN_LIMITS.totalBytes || files > SCAN_LIMITS.files)
+        throw new Error("Scan budget exceeded.");
+      const result = shield2(source);
+      try {
+        for (const category of Object.keys(result.counts)) {
+          counts[category] = (counts[category] ?? 0) + (result.counts[category] ?? 0);
+        }
+      } finally {
+        result.map.clear();
+      }
+    },
+    report() {
+      return { clean: Object.keys(counts).length === 0, counts, files };
+    }
+  };
+}
+function scanPath(path) {
+  rejectSymlinks2(path);
+  const scan = collector();
+  let entries = 0;
+  let enumerated = 0;
+  function visit(current, depth) {
+    if (++entries > SCAN_LIMITS.entries || depth > SCAN_LIMITS.depth)
+      throw new Error("Traversal budget exceeded.");
+    const stat = lstatSync2(current);
+    if (stat.isSymbolicLink())
+      throw new Error("Symbolic link found; scan incomplete.");
+    if (stat.isDirectory()) {
+      const names = [];
+      const directory = opendirSync(current);
+      try {
+        let child = directory.readSync();
+        while (child) {
+          if (++enumerated > SCAN_LIMITS.entries)
+            throw new Error("Enumeration budget exceeded.");
+          if (child.name !== ".git" && child.name !== "node_modules")
+            names.push(child.name);
+          child = directory.readSync();
+        }
+      } finally {
+        directory.closeSync();
+      }
+      for (const name of names.sort()) {
+        visit(join2(current, name), depth + 1);
+      }
+    } else if (stat.isFile()) {
+      if (stat.size > SCAN_LIMITS.bytes)
+        throw new Error("Input limit exceeded.");
+      const input = readText(current);
+      scan.add(input.text, input.bytes);
+    } else
+      throw new Error("Unsupported file type; scan incomplete.");
+  }
+  visit(resolve2(path), 0);
+  return scan.report();
+}
+function stagedHashes(paths, index) {
+  if (paths.length > SCAN_LIMITS.files)
+    throw new Error("File budget exceeded.");
+  const selected = new Set(paths);
+  if (selected.size !== paths.length)
+    throw new Error("Ambiguous staged paths.");
+  const hashes = [];
+  for (const entry of index.split("\x00")) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0 || !selected.has(entry.slice(tab + 1)))
+      continue;
+    const match = /^(100644|100755) ([a-f0-9]{40}|[a-f0-9]{64}) 0$/.exec(entry.slice(0, tab));
+    const hash = match?.[2];
+    if (!hash)
+      throw new Error("Unsupported staged entry.");
+    hashes.push(hash);
+  }
+  if (hashes.length !== paths.length)
+    throw new Error("Incomplete staged scan.");
+  return hashes;
+}
+function scanStaged(cwd) {
+  const root = git(["rev-parse", "--show-toplevel"], cwd).toString("utf8").trimEnd();
+  if (!root)
+    throw new Error("No repository root.");
+  if (git(["ls-files", "--unmerged", "-z"], root).length > 0)
+    throw new Error("Unmerged index.");
+  const indexBytes = git(["ls-files", "--stage", "-z"], root);
+  const changed = git(["diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-only", "--diff-filter=ACMR", "-z", "--"], root);
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const paths = decoder.decode(changed).split("\x00").filter(Boolean);
+  const hashes = stagedHashes(paths, decoder.decode(indexBytes));
+  const scan = collector();
+  for (const hash of hashes) {
+    const data = git(["cat-file", "blob", hash], root);
+    scan.add(decodeText(data), data.length);
+  }
+  if (!indexBytes.equals(git(["ls-files", "--stage", "-z"], root)))
+    throw new Error("Index changed during inspection.");
+  return scan.report();
+}
+
+// src/hook.ts
+import { closeSync as closeSync2, constants as constants2, fstatSync as fstatSync2, lstatSync as lstatSync3, mkdirSync as mkdirSync2, openSync as openSync2, readSync as readSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { dirname as dirname3, isAbsolute, resolve as resolve3 } from "node:path";
+function existingHook(path, content) {
+  let fd;
+  try {
+    fd = openSync2(path, constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0));
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT")
+      return false;
+    throw error;
+  }
+  try {
+    const stat = fstatSync2(fd);
+    if (!stat.isFile() || stat.size > 16384) {
+      throw new Error("Existing hook preserved; manual integration required.");
+    }
+    const data = Buffer.alloc(16385);
+    let bytes = 0;
+    while (bytes < data.length) {
+      const count = readSync2(fd, data, bytes, data.length - bytes, null);
+      if (count === 0)
+        break;
+      bytes += count;
+    }
+    if (bytes > 16384 || data.subarray(0, bytes).toString("utf8") !== content) {
+      throw new Error("Existing hook preserved; manual integration required.");
+    }
+    if ((stat.mode & 73) === 0 && process.platform !== "win32")
+      throw new Error("Existing hook is not executable.");
+    return true;
+  } finally {
+    closeSync2(fd);
+  }
+}
+function createHook(path, content) {
+  const fd = openSync2(path, constants2.O_WRONLY | constants2.O_CREAT | constants2.O_EXCL | (constants2.O_NOFOLLOW ?? 0), 448);
+  try {
+    writeFileSync2(fd, content);
+  } finally {
+    closeSync2(fd);
+  }
+}
+function quote(value) {
+  if (/[\r\n\0]/.test(value))
+    throw new Error("Unsupported executable path.");
+  return "'" + value.replace(/'/g, "'\\''") + "'";
+}
+function hookSource(node, cli) {
+  if (!isAbsolute(node) || !isAbsolute(cli))
+    throw new Error("Absolute local executable paths required.");
+  return `#!/bin/sh
+# PromptAudit local pre-commit v1; supported patterns only.
+exec ${quote(node)} ${quote(cli)} scan --staged
+`;
+}
+function installHook(cwd, node, cli, write = false) {
+  const config = git(["config", "--null", "--list"], cwd).toString("utf8");
+  if (config.split("\x00").some((line) => line.split(`
+`, 1)[0]?.toLowerCase() === "core.hookspath")) {
+    throw new Error("Custom core.hooksPath exists; hook not changed.");
+  }
+  git(["rev-parse", "--show-toplevel"], cwd);
+  const path = resolve3(cwd, git(["rev-parse", "--git-path", "hooks/pre-commit"], cwd).toString("utf8").trimEnd());
+  const content = hookSource(node, cli);
+  rejectSymlinks2(path);
+  for (const executable of [node, cli]) {
+    rejectSymlinks2(executable);
+    if (!lstatSync3(executable).isFile())
+      throw new Error("Local executable missing.");
+  }
+  if (existingHook(path, content)) {
+    return { status: "unchanged" };
+  }
+  if (!write)
+    return { status: "preview" };
+  mkdirSync2(dirname3(path), { recursive: true, mode: 448 });
+  rejectSymlinks2(path);
+  createHook(path, content);
+  return { status: "written" };
+}
+
+// src/cli.ts
+var HELP = `promptaudit-mcp ${VERSION} — local masking of personal data and secrets
+
+Usage:
+  promptaudit-mcp                     start the MCP server over stdio
+  promptaudit-mcp mask [file]         output masked text (stdin if no file is supplied)
+  promptaudit-mcp scan [path]         scan stdin, a file or directory; categories only
+  promptaudit-mcp scan --staged       inspect full staged changed files, not working copies
+  promptaudit-mcp hook install [--write | --dry-run]   preview by default
+  promptaudit-mcp init                 preview setup without changes
+  promptaudit-mcp init --client cursor|claude|windsurf|all [--write]
+  promptaudit-mcp --version | --help
+
+Scan exit codes: 0 no supported match, 1 matches, 2 incomplete/error.
+Directories skip .git and node_modules; binary files and symlinks fail closed.
+Hooks use this local installation, never npx at commit time. Existing hooks are preserved.
+Only explicitly supplied content is processed; no automatic interception.
+--write changes configuration with a backup. npx may download the package from npm.`;
 function serve() {
   let pending = "";
   let discarding = false;
-  const parseError = () => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Ungültige oder zu grosse JSON-Eingabe." } }) + `
+  const parseError = () => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Invalid or oversized JSON input." } }) + `
 `);
   const dispatch = (line) => {
     if (!line.trim())
@@ -410,6 +1107,17 @@ function main() {
     console.log(VERSION);
     return;
   }
+  if (command === "hook") {
+    if (args[0] !== "install" || args.length > 2 || args[1] !== undefined && args[1] !== "--write" && args[1] !== "--dry-run") {
+      throw new Error("Unknown hook option.");
+    }
+    const script = process.argv[1];
+    if (!script)
+      throw new Error("Local CLI path missing.");
+    const result = installHook(process.cwd(), realpathSync(process.execPath), realpathSync(resolve4(script)), args[1] === "--write");
+    console.log(JSON.stringify(result));
+    return;
+  }
   if (command === "init") {
     let chosen = "all";
     let write = false;
@@ -419,33 +1127,46 @@ function main() {
       else if (args[i] === "--client") {
         const client = args[++i];
         if (client !== "all" && !CLIENTS.some((candidate) => candidate === client))
-          throw new Error("Unbekannter Client.");
+          throw new Error("Unknown client.");
         chosen = client;
       } else
-        throw new Error("Unbekannte Einrichtungsoption.");
+        throw new Error("Unknown setup option.");
     }
     const env = { home: homedir(), platform: process.platform, ...process.env["APPDATA"] ? { appData: process.env["APPDATA"] } : {} };
     const clients = chosen === "all" ? CLIENTS : [chosen];
     for (const client of clients) {
       const result = setupClient(client, env, write, chosen !== "all");
-      const labels = { preview: "Vorschau – keine Änderung", written: "Konfiguration gespeichert", unchanged: "Bereits konfiguriert", "not-found": "Kein Konfigurationsordner gefunden" };
+      const labels = { preview: "Preview – no changes", written: "Configuration saved", unchanged: "Already configured", "not-found": "No configuration directory found" };
       console.log(`${client}: ${labels[result.status]}`);
       if (result.backup)
-        console.log("Sicherung neben der ursprünglichen Konfiguration erstellt.");
+        console.log("Backup created alongside the original configuration.");
     }
     if (!write)
-      console.log("Für Änderungen erneut mit --write aufrufen. Keine automatische Eingabemaskierung im Client.");
+      console.log("Run again with --write to make changes. No automatic prompt masking in the client.");
     return;
   }
   if (args.length > (command === "scan" || command === "mask" ? 1 : 0))
-    throw new Error("Zu viele Argumente.");
+    throw new Error("Too many arguments.");
   if (command === "mask" || command === "scan") {
-    const result = shield(read(args[0]));
-    if (command === "mask")
-      process.stdout.write(result.masked);
-    else {
-      console.log(JSON.stringify({ clean: result.map.size === 0, counts: result.counts }));
-      process.exitCode = result.map.size === 0 ? 0 : 1;
+    const path = args[0];
+    if (path?.startsWith("--") && !(command === "scan" && path === "--staged"))
+      throw new Error("Unknown scan option.");
+    if (command === "scan" && path !== undefined) {
+      const report = path === "--staged" ? scanStaged(process.cwd()) : scanPath(path);
+      console.log(JSON.stringify(report));
+      process.exitCode = report.clean ? 0 : 1;
+      return;
+    }
+    const result = shield2(readText(path).text);
+    try {
+      if (command === "mask")
+        process.stdout.write(result.masked);
+      else {
+        console.log(JSON.stringify({ clean: result.map.size === 0, counts: result.counts }));
+        process.exitCode = result.map.size === 0 ? 0 : 1;
+      }
+    } finally {
+      result.map.clear();
     }
     return;
   }
@@ -453,11 +1174,11 @@ function main() {
     serve();
     return;
   }
-  throw new Error("Unbekannter Befehl.");
+  throw new Error("Unknown command.");
 }
 try {
   main();
 } catch {
-  console.error("Aufruf oder lokale Verarbeitung fehlgeschlagen; keine Eingabeinhalte ausgegeben. Hilfe: --help");
+  console.error("Invocation or local processing failed; no input contents disclosed. Help: --help");
   process.exitCode = 2;
 }
