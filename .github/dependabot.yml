@@ -1,7 +1,7 @@
 version: 2
 updates:
-  # Prüft wöchentlich die npm-Abhängigkeiten
-  - package-ecosystem: "npm"
+  # Prüft wöchentlich die Bun-Abhängigkeiten
+  - package-ecosystem: "bun"
     directory: "/"
     schedule:
       interval: "weekly"
