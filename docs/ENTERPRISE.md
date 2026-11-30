@@ -1,18 +1,18 @@
 # Enterprise integration and security review
 
-**Scope:** `@promptaudit/mcp` 0.1.3, local stdio transport. This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
+**Scope:** Published `@promptaudit/mcp` 0.1.3 and the **unpublished 0.1.4 release candidate**, local stdio transport. npm commands remain pinned to 0.1.3 until the 0.1.4 artifact is published and verified. This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
 
 ## 1. Decision summary
 
 Use PromptAudit MCP when explicitly supplied text or JSON string values need local, pattern-based masking. Use the CLI **before** sharing text with a model when originals must not enter the model context. Installing the MCP server does not intercept native file reads, shell commands, other tools, pasted text or network traffic.
 
-| Capability | Published 0.1.3 | Boundary |
-|---|---|---|
-| `mask_text`, `scan_text`, `mask_json` | Available | Supplied input only; unsupported sensitive values may remain |
-| `restore_text`, `restore_json` | Available | Returns originals to the client and potentially its model |
-| CLI `mask [file]`, `scan [file]` | Available | Local text processing; no source rewrite |
-| Directory scan, `scan --staged`, `hook install` | Development source only | Not commands of the published 0.1.3 artifact |
-| MCP file-reading or write-back tools | Not implemented | No `redact_file` or `write_rehydrated_file` |
+| Capability | Published 0.1.3 | Candidate 0.1.4 | Boundary |
+|---|---|---|---|
+| `mask_text`, `scan_text`, `mask_json` | Available | Included | Supplied input only; unsupported sensitive values may remain |
+| `restore_text`, `restore_json` | Available | Included | Returns originals to the client and potentially its model |
+| CLI `mask [file]`, `scan [file]` | Available | Included | Local text processing; no source rewrite |
+| Directory scan, `scan --staged`, `hook install` | Not available | Included | Candidate requires a separately built and reviewed local artifact |
+| MCP file-reading or write-back tools | Not implemented | Not implemented | No `redact_file` or `write_rehydrated_file` |
 
 Do not configure invented `REDACT_*` variables, `--workspace-root`, or `--redact-stdin` flags. Custom terms are per-call tool arguments, not environment-based policy profiles.
 
@@ -114,9 +114,9 @@ The example path must exist; this guide does not create it. Windows requires an 
 
 ## 6. Git checks: separate from model disclosure
 
-The development source contains bounded directory/staged scans and local pre-commit installation. **Do not use `npx @promptaudit/mcp@0.1.3 hook install`**: the published artifact has no such command.
+The 0.1.4 candidate contains bounded directory/staged scans and local pre-commit installation; publication is pending. **Do not use `npx @promptaudit/mcp@0.1.3 hook install`**: the published artifact has no such command.
 
-For a separately built and reviewed development bundle only:
+For a separately built and reviewed 0.1.4 candidate bundle only:
 
 ```sh
 node /absolute/path/to/local/cli.js scan --staged
@@ -137,7 +137,7 @@ Use fictional inputs, never production credentials or customer data. Record pack
 - Observe the client-visible tool input/output boundary: masking after model receipt is too late; restoration exposes originals.
 - Exercise JSON keys/numbers, unsupported formats, size limits and expired sessions. A negative match is not a clean-data guarantee.
 - If relying on client restrictions, check native reads, shell execution and other enabled tools separately; report untested access paths.
-- For development hooks, require real Git index/commit fixtures outside restricted sandboxes. A passing subset is not release validation.
+- For candidate hooks, require real Git index/commit fixtures outside restricted sandboxes. A passing subset is not release validation.
 - Review actual tarball/provenance and network behaviour under the organisation's monitoring controls. Source review or dependency count alone is insufficient.
 
 No Claude Desktop/Claude Code end-to-end installation is certified by this document. Suitability under Swiss data protection, professional secrecy, GDPR or sector-specific rules requires assessment of the complete workflow, contracts and organisational controls.

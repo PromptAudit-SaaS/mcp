@@ -2,7 +2,7 @@ import { unshield, type MaskCategory } from "./shield/index";
 import { transformSerializedJson } from "./shield/tool-calls";
 import { customTerms, maskInput, TERM_LIMITS } from "./masking";
 
-export const VERSION = "0.1.3";
+export const VERSION = "0.1.4";
 export const LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1_000_000, storedCharacters: 8_000_000 } as const;
 export const MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16_384;
 interface Session { map: Map<string, string>; expires: number; size: number }

@@ -20,7 +20,7 @@ function run(args: string[], input = "", env: NodeJS.ProcessEnv = process.env) {
 
 describe("CLI im echten Node-Prozess", () => {
   test("Version und Statuscodes 0/1/2 mit fiktiven Daten", () => {
-    expect(run(["--version"]).stdout.trim()).toBe("0.1.3");
+    expect(run(["--version"]).stdout.trim()).toBe("0.1.4");
     expect(run(["scan"], "Hallo Welt").status).toBe(0);
     const scan = run(["scan"], "jane@example.com");
     expect(scan.status).toBe(1);
@@ -59,7 +59,7 @@ describe("CLI im echten Node-Prozess", () => {
     expect(readdirSync(cursor)).toEqual(["mcp.json"]);
     expect(run(["init", "--client", "cursor", "--write"], "", env).status).toBe(0);
     expect(JSON.parse(readFileSync(file, "utf8"))).toHaveProperty("mcpServers.existing.command", "local");
-    expect(JSON.parse(readFileSync(file, "utf8"))).toHaveProperty("mcpServers.promptaudit.args", ["-y", "@promptaudit/mcp@0.1.3"]);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toHaveProperty("mcpServers.promptaudit.args", ["-y", "@promptaudit/mcp@0.1.4"]);
     const backup = readdirSync(cursor).find((name) => name.includes("backup"));
     if (!backup) throw new Error("Sicherung fehlt");
     expect(readFileSync(join(cursor, backup), "utf8")).toBe(original);
@@ -104,7 +104,7 @@ describe("CLI im echten Node-Prozess", () => {
       });
     };
     try {
-      expect(await request(1, "initialize", { protocolVersion: "2025-06-18" })).toHaveProperty("result.serverInfo.version", "0.1.3");
+      expect(await request(1, "initialize", { protocolVersion: "2025-06-18" })).toHaveProperty("result.serverInfo.version", "0.1.4");
       const listing = await request(2, "tools/list");
       expect(listing).toHaveProperty("result.tools");
       const masked = await request(3, "tools/call", { name: "mask_text", arguments: { text: "jane@example.com" } });

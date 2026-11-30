@@ -1,4 +1,4 @@
-# Client configuration review — 28 November 2026
+# Client configuration review — 30 November 2026
 
 These are documented configurations, not verified installations in every client. No AI desktop client needs to be installed on the project owner's machine.
 
@@ -6,7 +6,7 @@ These are documented configurations, not verified installations in every client.
 
 This is a local **stdio** server. It processes only explicitly supplied input. It does not automatically intercept other tools or prompts. Restore tools return originals to the client, which may forward them to a model. Use fictional values for checks.
 
-The published version is still **0.1.3**. Staged scans and hook installation in development must not be advertised as available in that artifact. `npx` may download packages; the server itself makes no network calls.
+The published version is still **0.1.3**; **0.1.4 is a release candidate, not a verified npm publication**. The candidate installer pins 0.1.4; do not write its client configuration until publication is verified. Staged scans and hook installation in development must not be advertised as available in that artifact. `npx` may download packages; the server itself makes no network calls.
 
 ## Claude Desktop
 

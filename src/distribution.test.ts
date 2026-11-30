@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { VERSION } from './server';
+import { SERVER_CONFIG } from './setup';
 import { distributionMetadata } from '../scripts/prepare-distribution';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,6 +9,14 @@ import { spawnSync } from 'node:child_process';
 
 describe('local distribution boundary', () => {
   const pkg = { name: '@promptaudit/mcp', version: '0.1.4', mcpName: 'io.github.PromptAudit-SaaS/mcp' };
+  test('release candidate 0.1.4 is consistent across manifest, runtime, installer and registry', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { name: string; version: string; mcpName: string };
+    const descriptor: unknown = JSON.parse(readFileSync(new URL('../server.json', import.meta.url), 'utf8'));
+    expect(manifest.version).toBe('0.1.4');
+    expect(VERSION).toBe('0.1.4');
+    expect(SERVER_CONFIG.args).toEqual(['-y', '@promptaudit/mcp@0.1.4']);
+    expect(descriptor).toEqual(distributionMetadata(manifest).server);
+  });
   test('registry and local bundle use the exact package version', () => {
     const data = distributionMetadata(pkg);
     expect(data.server.version).toBe('0.1.4');

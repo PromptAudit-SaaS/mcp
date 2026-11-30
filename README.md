@@ -11,6 +11,8 @@ Local, reversible masking of personal data and developer secrets for MCP clients
 
 **Important:** Only explicitly supplied text is processed. Installing this server does not automatically intercept prompts or other tools. Masking later cannot undo disclosure of originals already sent to a model.
 
+**Release status:** This source prepares **0.1.4**; publication is pending. The npm examples below remain pinned to published **0.1.3** until the new artifact is verified. The 0.1.4 candidate installer pins 0.1.4; do not write client configuration from the candidate before that version is published.
+
 ## Example with fictional data
 
 ```text
@@ -105,9 +107,9 @@ promptaudit-mcp scan fixture.txt
 
 Useful as a local building block for text preparation, support logs and Git diffs. Non-developers can also use a compatible MCP client; the data flow, not the profession, determines suitability. Lovable or web chats can receive text already masked locally, but there is no direct automatic integration with this stdio server.
 
-### Unreleased: directory and staged checks
+### 0.1.4 candidate: directory and staged checks
 
-The following commands are prepared in the development source, **not available in the published 0.1.3 artifact**. Build the development source before testing them locally; do not use an older npm version for these commands.
+The following commands are included in the 0.1.4 release candidate, **not available in the published 0.1.3 artifact**. Build the development source before testing them locally; do not use an older npm version for these commands.
 
 ```sh
 node /absolute/path/to/local/cli.js scan ./config
