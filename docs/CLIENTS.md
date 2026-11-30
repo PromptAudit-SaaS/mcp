@@ -14,6 +14,16 @@ Existing setup profile: `npx @promptaudit/mcp@0.1.3 init --client claude` previe
 
 The MCPB prepared by this repository is a local distribution candidate, not an approved marketplace listing or a tested desktop installation. See [Claude's local MCP documentation](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
 
+## Claude Code — manual configuration
+
+`init --client claude` configures the Desktop profile, not Claude Code. Following the [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp):
+
+```sh
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.1.3
+```
+
+Review `.mcp.json` and obtain workspace approval where required. Preserve existing servers. This syntax has been checked against vendor documentation; a real installed Claude Code session remains unverified here. Client `Read` deny rules are not an OS sandbox and do not establish coverage of Bash or other tools. See [enterprise review](ENTERPRISE.md) for the pre-model and restoration boundaries.
+
 ## Cursor
 
 The [current MCP documentation](https://cursor.com/docs/mcp) supports local stdio servers and `mcp.json`. The existing profile targets `~/.cursor/mcp.json`; preview with `npx @promptaudit/mcp@0.1.3 init --client cursor` before any explicit write.

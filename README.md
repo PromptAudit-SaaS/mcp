@@ -55,6 +55,18 @@ Alternatively, configure a stdio MCP client manually:
 
 `npx` itself may download the package from npm. For offline use, install the published package locally in advance and configure the local `promptaudit-mcp` executable. The package itself opens no network connections.
 
+## Claude Code and enterprise review
+
+Claude Code uses manual stdio configuration; `init --client claude` targets Claude Desktop, not Claude Code:
+
+```sh
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.1.3
+```
+
+Review project configuration and client permissions before use. This command is documented against vendor guidance, not an end-to-end client certification. Installing a server does not prevent original text reaching a model through other tools.
+
+[Enterprise integration and security review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/ENTERPRISE.md) · [Client configuration](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/CLIENTS.md) · [Registry submission descriptor](https://github.com/PromptAudit-SaaS/mcp/blob/main/server.json) (not a published listing).
+
 ## Tools and data flow
 
 | Tool | Output | Behaviour on repeated calls |
