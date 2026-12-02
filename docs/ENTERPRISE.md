@@ -1,6 +1,6 @@
 # Enterprise integration and security review
 
-**Scope:** `@promptaudit/mcp` **0.2.0**, local stdio transport. What has been verified for each published version (npm artifact, Registry entry) is recorded in [RELEASE.md](../RELEASE.md). This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
+**Scope:** `@promptaudit/mcp` **0.2.0**, local stdio transport. The npm artifact and the active official MCP Registry entry were read back on 2 December 2026 ([RELEASE.md](../RELEASE.md)). This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
 
 ## 1. Decision summary
 
@@ -147,6 +147,6 @@ No Claude Desktop/Claude Code end-to-end installation is certified by this docum
 
 ## 8. Registry publication
 
-[`server.json`](../server.json) describes **0.2.0**. The [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) listed 0.1.4 as active when read back on 30 November 2026; submission of 0.2.0 is a separate step after npm publication and is recorded in [RELEASE.md](../RELEASE.md) once read back. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
+[`server.json`](../server.json) matches the **active 0.2.0 listing** in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), read back on 2 December 2026. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
 
 See [distribution review](DISTRIBUTION.md), [security reporting](../SECURITY.md), and the [official registry publishing guide](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx). Re-check publisher requirements at submission time. Do not describe provenance, SLSA levels or registry acceptance as completed without corresponding evidence.

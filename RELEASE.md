@@ -1,10 +1,23 @@
 # Consolidated release checklist
 
-Published npm artifacts are MCP **0.1.4** and Shield **0.1.2**. They are immutable. New source and community files on GitHub do not change those artifacts.
+Published npm artifacts are MCP **0.2.0** and Shield **0.1.2**. They are immutable. New source and community files on GitHub do not change those artifacts.
+
+## 0.2.0 publication evidence — 2 December 2026
+
+- Immutable [GitHub release v0.2.0](https://github.com/PromptAudit-SaaS/mcp/releases/tag/v0.2.0), source `677db578cd36d2584404a466363e3ca1e9f5b3be`.
+- Standalone CI on that commit, [run 46898533548](https://github.com/PromptAudit-SaaS/mcp/actions/runs/46898533548): Node 22 and 24 completed successfully. The preceding source-identical run 46898159207 was read in full: 197 tests each, zero failures, zero skips, including all 14 real Git fixtures.
+- [npm publication workflow](https://github.com/PromptAudit-SaaS/mcp/actions/runs/46898746539) completed successfully with a provenance statement. npm latest is 0.2.0; its manifest carries `mcpName: io.github.PromptAudit-SaaS/mcp`, the `promptaudit-mcp` executable entry and no runtime dependencies.
+- Downloaded npm tarball: eight allowlisted files, registry SHA-512 integrity matched. SHA-256: `998af0293c5f6180f27f974ea50345e60c925189951037f003f2a36147eaaec0`. npm exposes a provenance attestation; this check does not claim an independently verified SLSA level.
+- Actual downloaded Node artifact, fictional data, Linux: version; the README `mask` example with the source file unchanged; `scan` counts and exit code 1; stdio initialization with six tools, and eight tools with `--root`; `mask_file` on a CSV with the session reference in the text content; refusals for a parent path, an absolute outside path and a symbolic link; `scan_file`; a session from one process unknown to another; `npx -y @promptaudit/mcp@0.2.0 --root <directory>` offering eight tools; `init --client cursor` preview without changes.
+- [Separate Registry workflow](https://github.com/PromptAudit-SaaS/mcp/actions/runs/46900613307) completed with GitHub OIDC and the Sigstore-verified pinned publisher v1.8.1. The [official Registry API](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) returned version 0.2.0, status `active`, latest, published at `2026-12-02T14:16:15.798233Z`. Inclusion is not certification or approval for regulated workloads.
+- Not performed: Windows or macOS checks, any installed AI client with this version, a Shield republish.
+- Observed: plain `init` stops with the generic error when a directory on a client's configuration path is a symbolic link (for example a linked `~/.config`), because linked paths are refused by design; naming another client explicitly works.
+
+The following preparation notes are historical evidence recorded before publication.
 
 ## 0.2.0 release preparation — 2 December 2026
 
-Package, CLI/stdio version, setup target and registry descriptor are aligned to **0.2.0**. Owner approval for publication was given on 2 December 2026. Publication evidence (npm artifact, Registry entry) is added to this file only after it has been read back; until such a section exists above, treat 0.2.0 as not verified on npm.
+Package, CLI/stdio version, setup target and registry descriptor are aligned to **0.2.0**. Owner approval for publication was given on 2 December 2026. Publication evidence is in the section above.
 
 Added:
 

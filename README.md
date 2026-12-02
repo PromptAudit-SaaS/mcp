@@ -6,7 +6,7 @@
 
 An open-source MCP server and command-line tool. It runs locally over stdio, has zero runtime dependencies and opens no network connections.
 
-`@promptaudit/mcp` · MIT · Node.js 18 or later · [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
+`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.0 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
 ## See it work
 
@@ -273,7 +273,7 @@ These rules are pattern matching, not language understanding. New key formats, n
 
 ## Release status
 
-This document describes **0.2.0**. Compared with 0.1.4 it adds `scan_json`, the opt-in file tools `mask_file` and `scan_file` described under [Project files](#project-files), and the session reference in the text of every masking response. 0.1.4 was published on npm and listed as active in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), verified on 30 November 2026. What has been verified for each version, including the npm artifact and the Registry entry for 0.2.0, is recorded in the [release evidence](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
+This document describes **0.2.0**. Compared with 0.1.4 it adds `scan_json`, the opt-in file tools `mask_file` and `scan_file` described under [Project files](#project-files), and the session reference in the text of every masking response. **0.2.0 is published on npm** and listed as active and latest in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), both read back on 2 December 2026. The downloaded npm artifact passed local CLI, stdio and file-tool checks with fictional data on Linux. What has been verified for each version is recorded in the [release evidence](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
 
 ## Development and testing
 
