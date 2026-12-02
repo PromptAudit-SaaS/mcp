@@ -32,7 +32,7 @@
     "ai-guardrails",
     "privacy"
   ],
-  "homepage": "https://promptaudit.ch/shield",
+  "homepage": "https://github.com/PromptAudit-SaaS/mcp#readme",
   "repository": {
     "type": "git",
     "url": "https://github.com/PromptAudit-SaaS/mcp.git"
