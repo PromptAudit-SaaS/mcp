@@ -22,7 +22,7 @@ jobs:
       MCP_PUBLISHER_VERSION: v1.8.1
     steps:
       - name: Checkout the approved immutable release source
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: 677db578cd36d2584404a466363e3ca1e9f5b3be
           persist-credentials: false
