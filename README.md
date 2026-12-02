@@ -149,4 +149,4 @@ Project: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit
 
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Vulnerability reporting: [SECURITY.md](SECURITY.md) · Distribution prerequisites: [Distribution review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/DISTRIBUTION.md)
 
-Directory listing: [Glama](https://glama.ai/mcp/servers/PromptAudit-SaaS/mcp). Directory ratings are third-party observations, not certification or proof of complete protection.
+Directory listings: [Glama](https://glama.ai/mcp/servers/PromptAudit-SaaS/mcp) · [mcpservers.org](https://mcpservers.org/servers/promptaudit-saas/mcp). Directory ratings are third-party observations, not certification or proof of complete protection.
