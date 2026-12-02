@@ -1,10 +1,17 @@
-# Unreleased validation — 2 December 2026 (0.2.0 release candidate)
+# Validation — 2 December 2026 (0.2.0)
 
-Local measurement only; no GitHub workflow has run on this source. Details and the candidate digest are in [RELEASE.md](../RELEASE.md).
+## GitHub measurement
+
+Source commit on branch `release-0.2.0`: `60a09aea094db8ed1f77468a7ab9ee87589a5508`.
+Workflow: [Local MCP checks, run 46898159207](https://github.com/PromptAudit-SaaS/mcp/actions/runs/46898159207).
 
 | Environment | Tests | Failures | Skipped |
 |---|---:|---:|---:|
-| Linux sandbox, Bun 1.4.4 | 96 | 0 | 13 (real Git fixtures) |
+| Ubuntu, Node 22, Bun 1.4.4 | 197 | 0 | 0 |
+| Ubuntu, Node 24, Bun 1.4.4 | 197 | 0 | 0 |
+| Linux sandbox, Bun 1.4.4 (local) | 183 | 0 | 14 (real Git fixtures) |
+
+Both job logs were inspected. The workflow requires `REQUIRE_GIT_FIXTURES=1`: all 14 Git fixture tests that the local sandbox skips ran and passed, including the staged type change from a regular file to a link. Frozen-lockfile installation, strict type check, bundling, dependency audit (12 packages; no advisories reported at that time), packaged Node version/ping, the release policy on the actual tarball (eight files) and MCPB manifest validation and packing completed. Later commits on the branch change documentation only; their runs are listed in [RELEASE.md](../RELEASE.md). This is a finite automated measurement, not certification or assurance against unknown attacks.
 
 What the new file tests establish, with fictional files:
 
