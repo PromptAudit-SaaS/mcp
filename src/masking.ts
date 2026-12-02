@@ -13,14 +13,14 @@ export function customTerms(value: unknown): string[] | undefined {
   }
   return terms;
 }
-export function maskInput(source: string, json: boolean, terms?: readonly string[]) {
-  if (!json) return terms === undefined ? shield(source) : shield(source, { customTerms: terms });
+/** One session for every value span: a dry pass reserves placeholder-like input, the second pass masks. */
+export function maskWith(rewrite: (transform: (value: string) => string) => string, terms?: readonly string[]) {
   const reserved: string[] = [];
-  transformSerializedJson(source, value => { reserved.push(value); return value; });
+  rewrite(value => { reserved.push(value); return value; });
   const session = createMaskSession(reserved, terms === undefined ? {} : { customTerms: terms });
   try {
     const map = new Map<string, string>();
-    const masked = transformSerializedJson(source, value => {
+    const masked = rewrite(value => {
       const result = session.mask(value);
       for (const token of result.match(/\[[A-Z_]+_\d+\]/g) ?? []) {
         const original = session.restore(token);
@@ -30,4 +30,8 @@ export function maskInput(source: string, json: boolean, terms?: readonly string
     });
     return { masked, map, counts: session.counts };
   } finally { session.clear(); }
+}
+export function maskInput(source: string, json: boolean, terms?: readonly string[]) {
+  if (!json) return terms === undefined ? shield(source) : shield(source, { customTerms: terms });
+  return maskWith(transform => transformSerializedJson(source, transform), terms);
 }

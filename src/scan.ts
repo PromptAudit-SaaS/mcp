@@ -137,7 +137,7 @@ export function scanStaged(cwd: string): ScanReport {
   if (!root) throw new Error("No repository root.");
   if (git(["ls-files", "--unmerged", "-z"], root).length > 0) throw new Error("Unmerged index.");
   const indexBytes = git(["ls-files", "--stage", "-z"], root);
-  const changed = git(["diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-only", "--diff-filter=ACMR", "-z", "--"], root);
+  const changed = git(["diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-only", "--diff-filter=ACMRT", "-z", "--"], root);
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const paths = decoder.decode(changed).split("\0").filter(Boolean);
   const hashes = stagedHashes(paths, decoder.decode(indexBytes));

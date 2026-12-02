@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { shield } from "./shield/index";
-import { clearSessions, handle, MAX_RPC_CHARACTERS, VERSION } from "./server";
+import { clearSessions, configureFiles, handle, MAX_RPC_CHARACTERS, VERSION } from "./server";
 import { CLIENTS, setupClient, type Client } from "./setup";
 import { readText, scanPath, scanStaged } from "./scan";
 import { installHook } from "./hook";
@@ -11,6 +11,8 @@ const HELP = `promptaudit-mcp ${VERSION} — local masking of personal data and 
 
 Usage:
   promptaudit-mcp                     start the MCP server over stdio
+  promptaudit-mcp serve [--root <directory>] [--no-files]
+                                      file tools exist only with --root and read below it
   promptaudit-mcp mask [file]         output masked text (stdin if no file is supplied)
   promptaudit-mcp scan [path]         scan stdin, a file or directory; categories only
   promptaudit-mcp scan --staged       inspect full staged changed files, not working copies
@@ -88,7 +90,7 @@ function main(): void {
     if (!write) console.log("Run again with --write to make changes. No automatic prompt masking in the client.");
     return;
   }
-  if (args.length > (command === "scan" || command === "mask" ? 1 : 0)) throw new Error("Too many arguments.");
+  if ((command === "scan" || command === "mask") && args.length > 1) throw new Error("Too many arguments.");
   if (command === "mask" || command === "scan") {
     const path = args[0];
     if (path?.startsWith("--") && !(command === "scan" && path === "--staged")) throw new Error("Unknown scan option.");
@@ -105,7 +107,19 @@ function main(): void {
     } finally { result.map.clear(); }
     return;
   }
-  if (command === undefined || command === "serve") { serve(); return; }
+  if (command === undefined || command === "serve" || command === "--root" || command === "--no-files") {
+    const options = command === "serve" || command === undefined ? args : [command, ...args];
+    let root: string | undefined, enabled = true;
+    for (let i = 0; i < options.length; i++) {
+      if (options[i] === "--no-files") enabled = false;
+      else if (options[i] === "--root" && options[i + 1] !== undefined && root === undefined) root = options[++i];
+      else throw new Error("Unknown server option.");
+    }
+    // Without --root there are no file tools. A --root that is missing or too broad stops the start.
+    configureFiles({ enabled, ...(root === undefined ? {} : { root }) });
+    serve();
+    return;
+  }
   throw new Error("Unknown command.");
 }
 try { main(); } catch { console.error("Invocation or local processing failed; no input contents disclosed. Help: --help"); process.exitCode = 2; }

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // src/cli.ts
-import { realpathSync } from "node:fs";
-import { homedir } from "node:os";
-import { resolve as resolve4 } from "node:path";
+import { realpathSync as realpathSync2 } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { resolve as resolve5 } from "node:path";
 
 // src/shield/validators.ts
 var digitsOf = (s) => s.replace(/\D/g, "");
@@ -500,6 +500,9 @@ function transformSerializedJson(raw, transform, options = {}) {
   }
   return out + raw.slice(cursor);
 }
+// src/server.ts
+import { randomBytes } from "node:crypto";
+
 // src/masking.ts
 var TERM_LIMITS = { count: 1000, length: 256 };
 function customTerms(value) {
@@ -515,18 +518,16 @@ function customTerms(value) {
   }
   return terms;
 }
-function maskInput(source, json, terms) {
-  if (!json)
-    return terms === undefined ? shield2(source) : shield2(source, { customTerms: terms });
+function maskWith(rewrite, terms) {
   const reserved = [];
-  transformSerializedJson(source, (value) => {
+  rewrite((value) => {
     reserved.push(value);
     return value;
   });
   const session = createMaskSession(reserved, terms === undefined ? {} : { customTerms: terms });
   try {
     const map = new Map;
-    const masked = transformSerializedJson(source, (value) => {
+    const masked = rewrite((value) => {
       const result = session.mask(value);
       for (const token of result.match(/\[[A-Z_]+_\d+\]/g) ?? []) {
         const original = session.restore(token);
@@ -540,16 +541,263 @@ function maskInput(source, json, terms) {
     session.clear();
   }
 }
+function maskInput(source, json, terms) {
+  if (!json)
+    return terms === undefined ? shield2(source) : shield2(source, { customTerms: terms });
+  return maskWith((transform) => transformSerializedJson(source, transform), terms);
+}
+
+// src/file.ts
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { extname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+var FILE_LIMITS = { bytes: 1e6, path: 4096, cells: 200000, lines: 50000 };
+
+class FileError extends Error {
+}
+function workspaceRoot(directory) {
+  let root;
+  try {
+    root = realpathSync(resolve(directory));
+  } catch {
+    throw new FileError("Project directory not found.");
+  }
+  if (!lstatSync(root).isDirectory())
+    throw new FileError("Project directory not found.");
+  let home = "";
+  try {
+    home = realpathSync(homedir());
+  } catch {}
+  if (root === parse(root).root || root === home)
+    throw new FileError("File tools need a project directory. Start the server with --root <directory>.");
+  return root;
+}
+function readWorkspaceFile(root, path) {
+  if (path.length < 1 || path.length > FILE_LIMITS.path || path.includes("\x00"))
+    throw new FileError("Invalid path.");
+  const target = resolve(root, path);
+  const inside = relative(root, target);
+  if (inside === "" || inside === ".." || inside.startsWith(".." + sep) || isAbsolute(inside))
+    throw new FileError("Path is outside the project directory.");
+  let current = root;
+  for (const part of inside.split(sep)) {
+    current = join(current, part);
+    let link;
+    try {
+      link = lstatSync(current).isSymbolicLink();
+    } catch {
+      throw new FileError("File not found.");
+    }
+    if (link)
+      throw new FileError("Symbolic links are not read.");
+  }
+  let fd;
+  try {
+    fd = openSync(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  } catch {
+    throw new FileError("File could not be opened.");
+  }
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile())
+      throw new FileError("Not a regular file.");
+    if (stat.size > FILE_LIMITS.bytes)
+      throw new FileError("File exceeds the 1 MB limit.");
+    const chunks = [];
+    let bytes = 0;
+    while (true) {
+      const chunk = Buffer.alloc(65536);
+      const size = readSync(fd, chunk, 0, chunk.length, null);
+      if (size === 0)
+        break;
+      bytes += size;
+      if (bytes > FILE_LIMITS.bytes)
+        throw new FileError("File exceeds the 1 MB limit.");
+      chunks.push(chunk.subarray(0, size));
+    }
+    const data = Buffer.concat(chunks);
+    if (data.includes(0))
+      throw new FileError("File is not UTF-8 text.");
+    let text;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(data);
+    } catch {
+      throw new FileError("File is not UTF-8 text.");
+    }
+    return { text, bytes, extension: extname(target).toLowerCase() };
+  } finally {
+    closeSync(fd);
+  }
+}
+var FORMATS = { ".json": "json", ".jsonl": "jsonl", ".ndjson": "jsonl", ".csv": "csv", ".tsv": "tsv", ".tab": "tsv" };
+function formatOf(extension) {
+  return FORMATS[extension] ?? "text";
+}
+function csvDelimiter(raw) {
+  const counts = new Map([[",", 0], [";", 0], ["\t", 0], ["|", 0]]);
+  let quoted = false, seen = false;
+  for (let i = 0;i < raw.length && i < 65536; i++) {
+    const char = raw[i] ?? "";
+    if (char === '"')
+      quoted = !quoted;
+    else if (!quoted && (char === `
+` || char === "\r")) {
+      if (seen)
+        break;
+    } else {
+      seen = true;
+      if (!quoted && counts.has(char))
+        counts.set(char, (counts.get(char) ?? 0) + 1);
+    }
+  }
+  let best = ",", most = 0;
+  for (const [char, count] of counts)
+    if (count > most) {
+      best = char;
+      most = count;
+    }
+  return best;
+}
+function transformCsv(raw, delimiter, transform) {
+  let out = "", cursor = 0, i = 0, cells = 0;
+  const ends = (index) => index >= raw.length || raw[index] === delimiter || raw[index] === `
+` || raw[index] === "\r";
+  const quote = (value) => '"' + value.replace(/"/g, '""') + '"';
+  while (i < raw.length) {
+    if (raw[i] === `
+` || raw[i] === "\r") {
+      i++;
+      continue;
+    }
+    while (true) {
+      if (++cells > FILE_LIMITS.cells)
+        throw new RangeError("Cell budget exceeded.");
+      const start = i;
+      if (raw[i] === '"') {
+        i++;
+        while (i < raw.length && (raw[i] !== '"' || raw[i + 1] === '"'))
+          i += raw[i] === '"' ? 2 : 1;
+        if (i >= raw.length)
+          throw new SyntaxError("Unterminated quoted cell.");
+        i++;
+        if (!ends(i))
+          throw new SyntaxError("Text after closing quote.");
+        const value = raw.slice(start + 1, i - 1).replace(/""/g, '"');
+        const next = transform(value);
+        if (next !== value) {
+          out += raw.slice(cursor, start) + quote(next);
+          cursor = i;
+        }
+      } else {
+        while (!ends(i))
+          i++;
+        const value = raw.slice(start, i);
+        const next = transform(value);
+        if (next !== value) {
+          const unsafe = next.includes(delimiter) || /[\r\n]/.test(next) || next.includes('"') && !value.includes('"');
+          out += raw.slice(cursor, start) + (unsafe ? quote(next) : next);
+          cursor = i;
+        }
+      }
+      if (raw[i] !== delimiter)
+        break;
+      i++;
+      if (i >= raw.length) {
+        cells++;
+        break;
+      }
+    }
+  }
+  return out + raw.slice(cursor);
+}
+function csvShape(raw, delimiter) {
+  const shape = [];
+  let i = 0;
+  while (i < raw.length) {
+    if (raw[i] === `
+` || raw[i] === "\r") {
+      i++;
+      continue;
+    }
+    let cells = 0;
+    while (true) {
+      cells++;
+      if (raw[i] === '"') {
+        i++;
+        while (i < raw.length && (raw[i] !== '"' || raw[i + 1] === '"'))
+          i += raw[i] === '"' ? 2 : 1;
+        i++;
+      }
+      while (i < raw.length && raw[i] !== delimiter && raw[i] !== `
+` && raw[i] !== "\r")
+        i++;
+      if (raw[i] !== delimiter)
+        break;
+      i++;
+      if (i >= raw.length) {
+        cells++;
+        break;
+      }
+    }
+    shape.push(cells);
+  }
+  return shape;
+}
+function transformJsonLines(raw, transform) {
+  const lines = raw.split(`
+`);
+  if (lines.length > FILE_LIMITS.lines)
+    throw new RangeError("Line budget exceeded.");
+  return lines.map((line) => {
+    const carriage = line.endsWith("\r");
+    const body = carriage ? line.slice(0, -1) : line;
+    return body.trim() === "" ? line : transformSerializedJson(body, transform) + (carriage ? "\r" : "");
+  }).join(`
+`);
+}
+function maskFileText(text, extension, terms) {
+  const format = formatOf(extension);
+  if (format !== "text") {
+    try {
+      if (format === "json")
+        return { ...maskWith((transform) => transformSerializedJson(text, transform), terms), format };
+      if (format === "jsonl")
+        return { ...maskWith((transform) => transformJsonLines(text, transform), terms), format };
+      const delimiter = format === "tsv" ? "\t" : csvDelimiter(text);
+      const result = maskWith((transform) => transformCsv(text, delimiter, transform), terms);
+      const before = csvShape(text, delimiter), after = csvShape(result.masked, delimiter);
+      if (before.length !== after.length || before.some((cells, row) => cells !== after[row])) {
+        result.map.clear();
+        throw new FileError("Table structure check failed.");
+      }
+      return { ...result, format };
+    } catch (error) {
+      if (error instanceof FileError)
+        throw error;
+    }
+  }
+  try {
+    return { ...maskWith((transform) => transform(text), terms), format: "text" };
+  } catch (error) {
+    if (error instanceof RangeError && error.message === "Placeholder limit exceeded.")
+      throw new FileError("File has more than 10,000 distinct detected values.");
+    throw error;
+  }
+}
 
 // src/server.ts
-var VERSION = "0.1.4";
-var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, storedCharacters: 8000000 };
+var VERSION = "0.2.0";
+var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, restored: 2000000, storedCharacters: 8000000 };
 var MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16384;
+
+class LimitError extends Error {
+}
 var sessions = new Map;
 var storedCharacters = 0;
 function remove(id) {
   const session = sessions.get(id);
   if (session) {
+    clearTimeout(session.timer);
     storedCharacters -= session.size;
     session.map.clear();
     sessions.delete(id);
@@ -564,6 +812,11 @@ function clearSessions() {
   for (const id of sessions.keys())
     remove(id);
 }
+var files = { root: undefined };
+function configureFiles(options) {
+  const root = options.root === undefined ? undefined : workspaceRoot(options.root);
+  files.root = options.enabled === false ? undefined : root;
+}
 function object(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -572,12 +825,30 @@ function text(value, field, max = LIMITS.text) {
     throw new Error(`Invalid field: ${field}.`);
   return value;
 }
+var PLACEHOLDER = /\[[A-Z_]+_\d+\]/g;
+function restoreBounded(value, map, budget, json) {
+  let growth = 0;
+  for (const match of value.matchAll(PLACEHOLDER)) {
+    const original = map.get(match[0]);
+    if (original !== undefined)
+      growth += original.length - match[0].length;
+    if (budget.used + growth > LIMITS.restored)
+      throw new LimitError("Restored output exceeds the size limit.");
+  }
+  const restored = unshield(value, map);
+  budget.used += json ? JSON.stringify(restored).length - 2 - value.length : growth;
+  if (budget.used > LIMITS.restored)
+    throw new LimitError("Restored output exceeds the size limit.");
+  return restored;
+}
 var summary = (counts) => Object.entries(counts).map(([key, count]) => `${key}: ${count}`).join(", ") || "none";
 var termsSchema = { type: "array", maxItems: TERM_LIMITS.count, items: { type: "string", minLength: 1, maxLength: TERM_LIMITS.length }, description: "Custom terms for this call only; up to 1000 terms of 1–256 UTF-16 code units each. Whole words, case-insensitive; no regular expressions." };
+var sessionNote = "The returned session_id is valid only in this local server process and expires at most 60 minutes after creation; keep it to restore the placeholders.";
+var pathSchema = { type: "string", minLength: 1, maxLength: FILE_LIMITS.path, description: "File path relative to the project directory the server was started with (--root). Paths outside it, symbolic links, directories, non-UTF-8 files and files above 1 MB are refused." };
 var TOOLS = [
   {
     name: "mask_text",
-    description: "Locally masks explicitly supplied text with placeholders. Pattern-based, no automatic interception. Originals remain in the local process until session expiry; output contains masked text, categories and a session reference, not the mapping.",
+    description: `Locally masks explicitly supplied text with placeholders. Pattern-based, no automatic interception. Originals remain in the local process until session expiry; output contains masked text, categories and a session reference, not the mapping. ${sessionNote}`,
     inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to mask. Only this text is processed; the package itself makes no network calls. The calling client may already have received the input." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
     annotations: { title: "Mask text", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
@@ -590,14 +861,14 @@ var TOOLS = [
   {
     name: "restore_text",
     description: "Restores originals for a valid local session. WARNING: output contains originals visible to the calling client and potentially its model. For exclusively local restoration, use the Shield library outside the model context.",
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Masked text with placeholders from an earlier mask_text result." }, session_id: { type: "string", maxLength: 64, description: "Session reference from that mask_text result; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["text", "session_id"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Masked text with placeholders from an earlier mask_text or mask_file result." }, session_id: { type: "string", maxLength: 64, description: "Session reference from that result; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["text", "session_id"], additionalProperties: false },
     annotations: { title: "Restore originals", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
 ];
 var JSON_TOOLS = [
   {
     name: "mask_json",
-    description: "Locally masks string values in explicitly supplied JSON. Keys, number lexemes and structure stay unchanged and unprotected; invalid or excessively nested JSON is rejected.",
+    description: `Locally masks string values in explicitly supplied JSON. Keys, number lexemes and structure stay unchanged and unprotected; invalid or excessively nested JSON is rejected. ${sessionNote}`,
     inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Serialized JSON, not an object; only string values are masked. Do not place secrets in keys or numbers." }, custom_terms: termsSchema }, required: ["json"], additionalProperties: false },
     annotations: { title: "Mask JSON values", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
@@ -606,33 +877,82 @@ var JSON_TOOLS = [
     description: "Restores JSON string values with correct escaping. WARNING: originals become visible to the client and potentially its model.",
     inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Valid serialized JSON with placeholders; keys and numbers stay unchanged." }, session_id: { type: "string", maxLength: 64, description: "Local session reference; expires no later than 60 minutes after creation." } }, required: ["json", "session_id"], additionalProperties: false },
     annotations: { title: "Restore JSON originals", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  },
+  {
+    name: "scan_json",
+    description: "Counts detected sensitive categories in the string values of supplied JSON without returning matched values. Keys and numbers are not inspected. Does not retain mappings; no guarantee that undetected secrets are absent.",
+    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Serialized JSON to scan only. The response contains categories and counts, not matched values." }, custom_terms: termsSchema }, required: ["json"], additionalProperties: false },
+    annotations: { title: "Scan JSON values", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
 ];
-var ALL_TOOLS = [...TOOLS, ...JSON_TOOLS];
+var FILE_TOOLS = [
+  {
+    name: "mask_file",
+    description: `Reads one local UTF-8 text file inside the server's project directory and returns its masked content; the file is never modified and originals are not returned. CSV/TSV cells, JSON and JSON Lines string values are masked individually so that columns, keys and numbers keep their structure; other files are masked as plain text. Pattern-based: undetected values in the file reach the caller unmasked. ${sessionNote}`,
+    inputSchema: { type: "object", properties: { path: pathSchema, custom_terms: termsSchema }, required: ["path"], additionalProperties: false },
+    annotations: { title: "Mask a project file", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  },
+  {
+    name: "scan_file",
+    description: "Reads one local UTF-8 text file inside the server's project directory and returns only detected categories and counts, never file content or matched values. Does not retain mappings; no guarantee that undetected secrets are absent.",
+    inputSchema: { type: "object", properties: { path: pathSchema, custom_terms: termsSchema }, required: ["path"], additionalProperties: false },
+    annotations: { title: "Scan a project file", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }
+];
+var ALL_TOOLS = [...TOOLS, ...JSON_TOOLS, ...FILE_TOOLS];
+function activeTools() {
+  return files.root !== undefined ? ALL_TOOLS : [...TOOLS, ...JSON_TOOLS];
+}
 var failure = (message) => ({ isError: true, content: [{ type: "text", text: message }] });
+var SPECS = {
+  mask_text: { field: "text", mode: "mask" },
+  scan_text: { field: "text", mode: "scan" },
+  restore_text: { field: "text", mode: "restore" },
+  mask_json: { field: "json", mode: "mask" },
+  scan_json: { field: "json", mode: "scan" },
+  restore_json: { field: "json", mode: "restore" },
+  mask_file: { field: "path", mode: "mask" },
+  scan_file: { field: "path", mode: "scan" }
+};
 function callTool(name, input) {
   prune();
-  if (!ALL_TOOLS.some((tool) => tool.name === name))
+  const spec = Object.hasOwn(SPECS, name) ? SPECS[name] : undefined;
+  const root = files.root;
+  if (!spec || spec.field === "path" && root === undefined)
     return failure("Unknown tool.");
-  const json = name === "mask_json" || name === "restore_json";
-  const restoring = name === "restore_text" || name === "restore_json";
-  const field = json ? "json" : "text";
-  const fields = restoring ? [field, "session_id"] : [field, "custom_terms"];
+  const { field, mode } = spec;
+  const fields = mode === "restore" ? [field, "session_id"] : [field, "custom_terms"];
   if (!object(input) || Object.keys(input).some((key) => !fields.includes(key)))
     return failure("Invalid tool arguments.");
   try {
-    const source = text(input[field], field);
-    if (restoring) {
+    const source = text(input[field], field, field === "path" ? FILE_LIMITS.path : LIMITS.text);
+    if (mode === "restore") {
       const session = sessions.get(text(input["session_id"], "session_id", 64));
       if (!session)
         return failure("Unknown or expired session.");
-      const restored = json ? transformSerializedJson(source, (value) => unshield(value, session.map)) : unshield(source, session.map);
+      const budget = { used: source.length };
+      const restored = field === "json" ? transformSerializedJson(source, (value) => restoreBounded(value, session.map, budget, true)) : restoreBounded(source, session.map, budget, false);
       return { content: [{ type: "text", text: restored }] };
     }
-    const result = maskInput(source, json, customTerms(input["custom_terms"]));
-    if (name === "scan_text") {
+    const terms = customTerms(input["custom_terms"]);
+    let result;
+    let details;
+    if (field === "path" && root !== undefined) {
+      const file = readWorkspaceFile(root, source);
+      const masked = maskFileText(file.text, file.extension, terms);
+      result = masked;
+      details = { format: masked.format, bytes: file.bytes, lines: file.text === "" ? 0 : file.text.split(`
+`).length - (file.text.endsWith(`
+`) ? 1 : 0) };
+    } else
+      result = maskInput(source, field === "json", terms);
+    if (mode === "scan") {
       result.map.clear();
-      return { content: [{ type: "text", text: `Detected: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: Object.keys(result.counts).length === 0 } };
+      return { content: [{ type: "text", text: `Detected: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: Object.keys(result.counts).length === 0, ...details } };
+    }
+    if (result.masked.length > LIMITS.text) {
+      result.map.clear();
+      throw new LimitError("Masked output exceeds the size limit; split the input.");
     }
     const size = [...result.map].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
     while (sessions.size >= LIMITS.sessions || storedCharacters + size > LIMITS.storedCharacters) {
@@ -641,13 +961,16 @@ function callTool(name, input) {
         return failure("Local memory limit reached.");
       remove(oldest);
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    sessions.set(id, { map: result.map, expires: Date.now() + LIMITS.sessionTtlMs, size });
+    const id = randomBytes(16).toString("hex");
+    const timer = setTimeout(() => remove(id), LIMITS.sessionTtlMs);
+    if (typeof timer === "object")
+      timer.unref();
+    sessions.set(id, { map: result.map, expires: Date.now() + LIMITS.sessionTtlMs, size, timer });
     storedCharacters += size;
-    return { content: [{ type: "text", text: result.masked }], structuredContent: { masked: result.masked, session_id: id, counts: result.counts } };
-  } catch {
-    return failure("Invalid input or local processing failed.");
+    const structuredContent = { masked: result.masked, session_id: id, counts: result.counts, ...details };
+    return { content: [{ type: "text", text: JSON.stringify(structuredContent) }], structuredContent };
+  } catch (error) {
+    return failure(error instanceof FileError || error instanceof LimitError ? error.message : "Invalid input or local processing failed.");
   }
 }
 function handle(input) {
@@ -663,12 +986,12 @@ function handle(input) {
     case "initialize": {
       const requested = params["protocolVersion"];
       const versions = ["2024-11-05", "2025-03-26", "2025-06-18"];
-      return ok({ protocolVersion: typeof requested === "string" && versions.includes(requested) ? requested : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "promptaudit", title: "PromptAudit Shield", version: VERSION }, instructions: "Only explicitly supplied content is masked; no automatic interception. restore_text and restore_json return originals to the calling client. Sessions expire within 60 minutes after creation or earlier on memory eviction." });
+      return ok({ protocolVersion: typeof requested === "string" && versions.includes(requested) ? requested : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "promptaudit", title: "PromptAudit Shield", version: VERSION }, instructions: (files.root !== undefined ? "Only explicitly supplied text, JSON or named project files are masked; no automatic interception. File tools read inside the server's project directory only and never modify files. " : "Only explicitly supplied text or JSON is masked; no automatic interception and no file access. ") + "restore_text and restore_json return originals to the calling client. Sessions expire within 60 minutes after creation or earlier on memory eviction." });
     }
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({ tools: ALL_TOOLS });
+      return ok({ tools: activeTools() });
     case "tools/call":
       if (typeof params["name"] !== "string")
         return { jsonrpc: "2.0", id, error: { code: -32602, message: "Tool name missing." } };
@@ -679,25 +1002,25 @@ function handle(input) {
 }
 
 // src/setup.ts
-import { lstatSync, existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
-import { dirname, join, resolve, parse } from "node:path";
+import { lstatSync as lstatSync2, existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
+import { dirname, join as join2, resolve as resolve2, parse as parse2 } from "node:path";
 import { randomUUID } from "node:crypto";
 var CLIENTS = ["claude", "cursor", "windsurf"];
-var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.1.4"] };
+var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.0"] };
 var MAX_CONFIG_BYTES = 1e6;
 function configPath(client, env) {
   if (client === "cursor")
-    return join(env.home, ".cursor", "mcp.json");
+    return join2(env.home, ".cursor", "mcp.json");
   if (client === "windsurf")
-    return join(env.home, ".codeium", "windsurf", "mcp_config.json");
+    return join2(env.home, ".codeium", "windsurf", "mcp_config.json");
   if (env.platform === "darwin")
-    return join(env.home, "Library", "Application Support", "Claude", "claude_desktop_config.json");
+    return join2(env.home, "Library", "Application Support", "Claude", "claude_desktop_config.json");
   if (env.platform === "win32") {
     if (!env.appData)
       throw new Error("APPDATA is missing; Claude configuration was not changed.");
-    return join(env.appData, "Claude", "claude_desktop_config.json");
+    return join2(env.appData, "Claude", "claude_desktop_config.json");
   }
-  return join(env.home, ".config", "Claude", "claude_desktop_config.json");
+  return join2(env.home, ".config", "Claude", "claude_desktop_config.json");
 }
 function object2(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -725,10 +1048,10 @@ function mergeConfig(source) {
 `, unchanged: false };
 }
 function rejectSymlinks(path) {
-  let current = resolve(path);
-  while (current !== parse(current).root) {
+  let current = resolve2(path);
+  while (current !== parse2(current).root) {
     try {
-      if (lstatSync(current).isSymbolicLink())
+      if (lstatSync2(current).isSymbolicLink())
         throw new Error("Symbolic link in configuration path; no changes.");
     } catch (error) {
       if (!object2(error) || error["code"] !== "ENOENT")
@@ -743,7 +1066,7 @@ function setupClient(client, env, write = false, explicit = false) {
   if (!explicit && !existsSync(dirname(path)))
     return { client, path, status: "not-found" };
   const present = existsSync(path);
-  if (present && (!lstatSync(path).isFile() || lstatSync(path).size > MAX_CONFIG_BYTES)) {
+  if (present && (!lstatSync2(path).isFile() || lstatSync2(path).size > MAX_CONFIG_BYTES)) {
     throw new Error("Configuration is not a small regular file; no changes.");
   }
   const source = present ? readFileSync(path, "utf8") : "{}";
@@ -773,9 +1096,9 @@ function setupClient(client, env, write = false, explicit = false) {
 }
 
 // src/scan.ts
-import { closeSync, constants, fstatSync, lstatSync as lstatSync2, openSync, readSync, opendirSync } from "node:fs";
+import { closeSync as closeSync2, constants as constants2, fstatSync as fstatSync2, lstatSync as lstatSync3, openSync as openSync2, readSync as readSync2, opendirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { dirname as dirname2, join as join2, parse as parse2, resolve as resolve2 } from "node:path";
+import { dirname as dirname2, join as join3, parse as parse3, resolve as resolve3 } from "node:path";
 var SCAN_LIMITS = { files: 128, entries: 4096, depth: 16, bytes: 4000000, characters: 1e6, totalBytes: 8000000 };
 function git(args, cwd, maxBuffer = SCAN_LIMITS.bytes) {
   const result = spawnSync("git", ["--no-pager", ...args], {
@@ -791,16 +1114,16 @@ function git(args, cwd, maxBuffer = SCAN_LIMITS.bytes) {
   return result.stdout;
 }
 function rejectSymlinks2(path) {
-  let current = resolve2(path);
+  let current = resolve3(path);
   while (true) {
     try {
-      if (lstatSync2(current).isSymbolicLink())
+      if (lstatSync3(current).isSymbolicLink())
         throw new Error("Symbolic links are not inspected or modified.");
     } catch (error) {
       if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
         throw error;
     }
-    if (current === parse2(current).root)
+    if (current === parse3(current).root)
       return;
     current = dirname2(current);
   }
@@ -816,19 +1139,19 @@ function decodeText(data) {
 function readText(file) {
   if (file !== undefined) {
     rejectSymlinks2(file);
-    const stat = lstatSync2(file);
+    const stat = lstatSync3(file);
     if (!stat.isFile() || stat.size > SCAN_LIMITS.bytes)
       throw new Error("Input is not a bounded regular file.");
   }
-  const fd = file === undefined ? 0 : openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  const fd = file === undefined ? 0 : openSync2(file, constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0));
   const chunks = [];
   let bytes = 0;
   try {
-    if (file !== undefined && !fstatSync(fd).isFile())
+    if (file !== undefined && !fstatSync2(fd).isFile())
       throw new Error("Input is not a regular file.");
     while (true) {
       const chunk = Buffer.alloc(16384);
-      const size = readSync(fd, chunk, 0, chunk.length, null);
+      const size = readSync2(fd, chunk, 0, chunk.length, null);
       if (size === 0)
         break;
       bytes += size;
@@ -839,7 +1162,7 @@ function readText(file) {
     return { text: decodeText(Buffer.concat(chunks)), bytes };
   } finally {
     if (file !== undefined)
-      closeSync(fd);
+      closeSync2(fd);
   }
 }
 function collector() {
@@ -874,7 +1197,7 @@ function scanPath(path) {
   function visit(current, depth) {
     if (++entries > SCAN_LIMITS.entries || depth > SCAN_LIMITS.depth)
       throw new Error("Traversal budget exceeded.");
-    const stat = lstatSync2(current);
+    const stat = lstatSync3(current);
     if (stat.isSymbolicLink())
       throw new Error("Symbolic link found; scan incomplete.");
     if (stat.isDirectory()) {
@@ -893,7 +1216,7 @@ function scanPath(path) {
         directory.closeSync();
       }
       for (const name of names.sort()) {
-        visit(join2(current, name), depth + 1);
+        visit(join3(current, name), depth + 1);
       }
     } else if (stat.isFile()) {
       if (stat.size > SCAN_LIMITS.bytes)
@@ -903,7 +1226,7 @@ function scanPath(path) {
     } else
       throw new Error("Unsupported file type; scan incomplete.");
   }
-  visit(resolve2(path), 0);
+  visit(resolve3(path), 0);
   return scan.report();
 }
 function stagedHashes(paths, index) {
@@ -934,7 +1257,7 @@ function scanStaged(cwd) {
   if (git(["ls-files", "--unmerged", "-z"], root).length > 0)
     throw new Error("Unmerged index.");
   const indexBytes = git(["ls-files", "--stage", "-z"], root);
-  const changed = git(["diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-only", "--diff-filter=ACMR", "-z", "--"], root);
+  const changed = git(["diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-only", "--diff-filter=ACMRT", "-z", "--"], root);
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const paths = decoder.decode(changed).split("\x00").filter(Boolean);
   const hashes = stagedHashes(paths, decoder.decode(indexBytes));
@@ -949,26 +1272,26 @@ function scanStaged(cwd) {
 }
 
 // src/hook.ts
-import { closeSync as closeSync2, constants as constants2, fstatSync as fstatSync2, lstatSync as lstatSync3, mkdirSync as mkdirSync2, openSync as openSync2, readSync as readSync2, writeFileSync as writeFileSync2 } from "node:fs";
-import { dirname as dirname3, isAbsolute, resolve as resolve3 } from "node:path";
+import { closeSync as closeSync3, constants as constants3, fstatSync as fstatSync3, lstatSync as lstatSync4, mkdirSync as mkdirSync2, openSync as openSync3, readSync as readSync3, writeFileSync as writeFileSync2 } from "node:fs";
+import { dirname as dirname3, isAbsolute as isAbsolute2, resolve as resolve4 } from "node:path";
 function existingHook(path, content) {
   let fd;
   try {
-    fd = openSync2(path, constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0));
+    fd = openSync3(path, constants3.O_RDONLY | (constants3.O_NOFOLLOW ?? 0) | (constants3.O_NONBLOCK ?? 0));
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT")
       return false;
     throw error;
   }
   try {
-    const stat = fstatSync2(fd);
+    const stat = fstatSync3(fd);
     if (!stat.isFile() || stat.size > 16384) {
       throw new Error("Existing hook preserved; manual integration required.");
     }
     const data = Buffer.alloc(16385);
     let bytes = 0;
     while (bytes < data.length) {
-      const count = readSync2(fd, data, bytes, data.length - bytes, null);
+      const count = readSync3(fd, data, bytes, data.length - bytes, null);
       if (count === 0)
         break;
       bytes += count;
@@ -980,15 +1303,15 @@ function existingHook(path, content) {
       throw new Error("Existing hook is not executable.");
     return true;
   } finally {
-    closeSync2(fd);
+    closeSync3(fd);
   }
 }
 function createHook(path, content) {
-  const fd = openSync2(path, constants2.O_WRONLY | constants2.O_CREAT | constants2.O_EXCL | (constants2.O_NOFOLLOW ?? 0), 448);
+  const fd = openSync3(path, constants3.O_WRONLY | constants3.O_CREAT | constants3.O_EXCL | (constants3.O_NOFOLLOW ?? 0), 448);
   try {
     writeFileSync2(fd, content);
   } finally {
-    closeSync2(fd);
+    closeSync3(fd);
   }
 }
 function quote(value) {
@@ -997,7 +1320,7 @@ function quote(value) {
   return "'" + value.replace(/'/g, "'\\''") + "'";
 }
 function hookSource(node, cli) {
-  if (!isAbsolute(node) || !isAbsolute(cli))
+  if (!isAbsolute2(node) || !isAbsolute2(cli))
     throw new Error("Absolute local executable paths required.");
   return `#!/bin/sh
 # PromptAudit local pre-commit v1; supported patterns only.
@@ -1011,12 +1334,12 @@ function installHook(cwd, node, cli, write = false) {
     throw new Error("Custom core.hooksPath exists; hook not changed.");
   }
   git(["rev-parse", "--show-toplevel"], cwd);
-  const path = resolve3(cwd, git(["rev-parse", "--git-path", "hooks/pre-commit"], cwd).toString("utf8").trimEnd());
+  const path = resolve4(cwd, git(["rev-parse", "--git-path", "hooks/pre-commit"], cwd).toString("utf8").trimEnd());
   const content = hookSource(node, cli);
   rejectSymlinks2(path);
   for (const executable of [node, cli]) {
     rejectSymlinks2(executable);
-    if (!lstatSync3(executable).isFile())
+    if (!lstatSync4(executable).isFile())
       throw new Error("Local executable missing.");
   }
   if (existingHook(path, content)) {
@@ -1035,6 +1358,8 @@ var HELP = `promptaudit-mcp ${VERSION} — local masking of personal data and se
 
 Usage:
   promptaudit-mcp                     start the MCP server over stdio
+  promptaudit-mcp serve [--root <directory>] [--no-files]
+                                      file tools exist only with --root and read below it
   promptaudit-mcp mask [file]         output masked text (stdin if no file is supplied)
   promptaudit-mcp scan [path]         scan stdin, a file or directory; categories only
   promptaudit-mcp scan --staged       inspect full staged changed files, not working copies
@@ -1114,7 +1439,7 @@ function main() {
     const script = process.argv[1];
     if (!script)
       throw new Error("Local CLI path missing.");
-    const result = installHook(process.cwd(), realpathSync(process.execPath), realpathSync(resolve4(script)), args[1] === "--write");
+    const result = installHook(process.cwd(), realpathSync2(process.execPath), realpathSync2(resolve5(script)), args[1] === "--write");
     console.log(JSON.stringify(result));
     return;
   }
@@ -1132,7 +1457,7 @@ function main() {
       } else
         throw new Error("Unknown setup option.");
     }
-    const env = { home: homedir(), platform: process.platform, ...process.env["APPDATA"] ? { appData: process.env["APPDATA"] } : {} };
+    const env = { home: homedir2(), platform: process.platform, ...process.env["APPDATA"] ? { appData: process.env["APPDATA"] } : {} };
     const clients = chosen === "all" ? CLIENTS : [chosen];
     for (const client of clients) {
       const result = setupClient(client, env, write, chosen !== "all");
@@ -1145,7 +1470,7 @@ function main() {
       console.log("Run again with --write to make changes. No automatic prompt masking in the client.");
     return;
   }
-  if (args.length > (command === "scan" || command === "mask" ? 1 : 0))
+  if ((command === "scan" || command === "mask") && args.length > 1)
     throw new Error("Too many arguments.");
   if (command === "mask" || command === "scan") {
     const path = args[0];
@@ -1170,7 +1495,18 @@ function main() {
     }
     return;
   }
-  if (command === undefined || command === "serve") {
+  if (command === undefined || command === "serve" || command === "--root" || command === "--no-files") {
+    const options = command === "serve" || command === undefined ? args : [command, ...args];
+    let root, enabled = true;
+    for (let i = 0;i < options.length; i++) {
+      if (options[i] === "--no-files")
+        enabled = false;
+      else if (options[i] === "--root" && options[i + 1] !== undefined && root === undefined)
+        root = options[++i];
+      else
+        throw new Error("Unknown server option.");
+    }
+    configureFiles({ enabled, ...root === undefined ? {} : { root } });
     serve();
     return;
   }

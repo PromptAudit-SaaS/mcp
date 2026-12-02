@@ -131,6 +131,26 @@ gitDescribe("real staged-index checks", () => {
     expect(result.stdout + result.stderr).not.toContain("fictional-only-secret");
     expect(git(cwd, ["show", ":config.txt"])).toBe("DB_PASSWORD=fictional-only-secret");
   });
+  test("a staged change between regular file and link is selected and refused in both directions", () => {
+    const cwd = repo();
+    writeFileSync(join(cwd, "target.txt"), "ordinary text");
+    writeFileSync(join(cwd, "switch"), "ordinary text");
+    git(cwd, ["add", "--", "target.txt", "switch"]);
+    git(cwd, ["commit", "--quiet", "-m", "Fictional fixture"]);
+    rmSync(join(cwd, "switch"));
+    symlinkSync("target.txt", join(cwd, "switch"));
+    git(cwd, ["add", "--", "switch"]);
+    expect(git(cwd, ["diff", "--cached", "--name-status"])).toContain("T\tswitch");
+    expect(run(["scan", "--staged"], cwd).status).toBe(2);
+    git(cwd, ["commit", "--quiet", "--no-verify", "-m", "Fictional link"]);
+    rmSync(join(cwd, "switch"));
+    writeFileSync(join(cwd, "switch"), "DB_PASSWORD=fictional-only-secret");
+    git(cwd, ["add", "--", "switch"]);
+    expect(git(cwd, ["diff", "--cached", "--name-status"])).toContain("T\tswitch");
+    const result = run(["scan", "--staged"], cwd);
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stdout)).toEqual({ clean: false, counts: { SECRET: 1 }, files: 1 });
+  });
   test("unstaged secrets are outside staged scope", () => {
     const cwd = repo();
     writeFileSync(join(cwd, "config.txt"), "ordinary text");

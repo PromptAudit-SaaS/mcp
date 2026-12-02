@@ -1,3 +1,23 @@
+# Unreleased validation — 2 December 2026 (0.2.0 release candidate)
+
+Local measurement only; no GitHub workflow has run on this source. Details and the candidate digest are in [RELEASE.md](../RELEASE.md).
+
+| Environment | Tests | Failures | Skipped |
+|---|---:|---:|---:|
+| Linux sandbox, Bun 1.4.4 | 96 | 0 | 13 (real Git fixtures) |
+
+What the new file tests establish, with fictional files:
+
+- Outside paths (`..`, absolute, normalised detours) are refused with the same answer whether or not the target exists; links to files and through directories, directories, missing files, NUL bytes, non-UTF-8 input and files above 1 MB are refused; the 1 MB boundary itself is accepted.
+- Plain-text masking merges CSV columns after a credential URL and reads two tab-separated digit columns as one card number; cell-wise masking keeps the column count in both cases.
+- Delimiters, CRLF, quoting, embedded line breaks and empty cells of untouched cells stay byte-identical; a full-width comma folded by normalisation cannot add a column.
+- JSON keys, large number lexemes and whitespace are unchanged; a masked JSON file restores exactly through `restore_json`.
+- Placeholder-like text already present in a file is never reused; more than 10,000 distinct detected values are refused rather than partially masked.
+
+Not established: behaviour on Windows or macOS, behaviour inside an installed client, races with a process that rewrites the project directory during a call, and any detection beyond the existing Shield patterns. A passing table-shape check proves the column count, not that every sensitive cell was recognised.
+
+---
+
 # Unreleased validation — 28 November 2026
 
 ## GitHub measurement

@@ -1,18 +1,21 @@
 # Enterprise integration and security review
 
-**Scope:** Published `@promptaudit/mcp` **0.1.4**, local stdio transport. The npm artifact and active official MCP Registry entry were verified on 30 November 2026. This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
+**Scope:** `@promptaudit/mcp` **0.2.0**, local stdio transport. What has been verified for each published version (npm artifact, Registry entry) is recorded in [RELEASE.md](../RELEASE.md). This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
 
 ## 1. Decision summary
 
 Use PromptAudit MCP when explicitly supplied text or JSON string values need local, pattern-based masking. Use the CLI **before** sharing text with a model when originals must not enter the model context. Installing the MCP server does not intercept native file reads, shell commands, other tools, pasted text or network traffic.
 
-| Capability | Published 0.1.3 | Published 0.1.4 | Boundary |
+| Capability | 0.1.4 | 0.2.0 | Boundary |
 |---|---|---|---|
 | `mask_text`, `scan_text`, `mask_json` | Available | Available | Supplied input only; unsupported sensitive values may remain |
 | `restore_text`, `restore_json` | Available | Available | Returns originals to the client and potentially its model |
 | CLI `mask [file]`, `scan [file]` | Available | Available | Local text processing; no source rewrite |
-| Directory scan, `scan --staged`, `hook install` | Not available | Available | Use the reviewed, preinstalled local artifact |
-| MCP file-reading or write-back tools | Not implemented | Not implemented | No `redact_file` or `write_rehydrated_file` |
+| Directory scan, `scan --staged`, `hook install` | Available | Available | Use the reviewed, preinstalled local artifact |
+| `scan_json` | Not available | Available | Category counts for JSON string values only |
+| `mask_file`, `scan_file` | Not available | Opt-in with `--root <directory>` | One named UTF-8 file up to 1 MB, read-only; a read path that client `Read(...)` deny rules do not govern |
+| Session reference in the text of masking responses | Structured content only | Text and structured content | 0.1.4 returned only the masked text in the text block |
+| MCP write-back tools | Not implemented | Not implemented | No `redact_file` or `write_rehydrated_file` |
 
 Do not configure invented `REDACT_*` variables, `--workspace-root`, or `--redact-stdin` flags. Custom terms are per-call tool arguments, not environment-based policy profiles.
 
@@ -47,7 +50,7 @@ See [client configuration](CLIENTS.md) for paths and vendor references. Merge in
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.1.4"]
+      "args": ["-y", "@promptaudit/mcp@0.2.0"]
     }
   }
 }
@@ -60,7 +63,7 @@ See [client configuration](CLIENTS.md) for paths and vendor references. Merge in
 The automatic `init --client claude` profile targets **Claude Desktop**, not Claude Code. Claude Code supports manual local stdio configuration:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.1.4
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.0
 ```
 
 Project scope writes `.mcp.json`; inspect the change and obtain required workspace approval. Do not overwrite an existing project configuration. Equivalent entry:
@@ -71,7 +74,7 @@ Project scope writes `.mcp.json`; inspect the change and obtain required workspa
     "promptaudit": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.1.4"]
+      "args": ["-y", "@promptaudit/mcp@0.2.0"]
     }
   }
 }
@@ -79,7 +82,7 @@ Project scope writes `.mcp.json`; inspect the change and obtain required workspa
 
 ### Client permissions are not an operating-system sandbox
 
-Client permission rules can restrict supported tool operations. A `Read(...)` deny list alone is **not** proof that Bash, subprocesses, other MCP servers or all filesystem access paths are blocked. It also cannot force use of a file-redaction MCP tool that does not exist. Check current [Claude Code permissions](https://code.claude.com/docs/en/permissions) and [sandboxing](https://code.claude.com/docs/en/sandboxing), and test the installed version with fictional data before describing enforcement.
+Client permission rules can restrict supported tool operations. A `Read(...)` deny list alone is **not** proof that Bash, subprocesses, other MCP servers or all filesystem access paths are blocked. It also cannot force use of a masking tool instead of the client's own file reading. 0.1.4 has no file tool. 0.2.0 adds `mask_file` and `scan_file`: they read one named UTF-8 file below the server's project directory (`--root`), refuse links and outside paths, and are a **separate read path that client `Read(...)` deny rules do not govern**. Values the patterns miss reach the model unmasked. They are off by default and exist only when the server is started with `--root <directory>`. Where file reading through this server is not wanted, start it without `--root` or deny those tools in the client. Check current [Claude Code permissions](https://code.claude.com/docs/en/permissions) and [sandboxing](https://code.claude.com/docs/en/sandboxing), and test the installed version with fictional data before describing enforcement.
 
 For a pre-model workflow, prepare output from a separate trusted terminal:
 
@@ -114,9 +117,9 @@ The example path must exist; this guide does not create it. Windows requires an 
 
 ## 6. Git checks: separate from model disclosure
 
-Published **0.1.4** contains bounded directory/staged scans and local pre-commit installation. Version 0.1.3 does not contain these commands. Use a reviewed, preinstalled local executable for hooks, never a commit-time package download.
+Bounded directory/staged scans and local pre-commit installation are available since **0.1.4**. Use a reviewed, preinstalled local executable for hooks, never a commit-time package download.
 
-For a reviewed local 0.1.4 bundle:
+For a reviewed local bundle:
 
 ```sh
 node /absolute/path/to/local/cli.js scan --staged
@@ -144,6 +147,6 @@ No Claude Desktop/Claude Code end-to-end installation is certified by this docum
 
 ## 8. Registry publication
 
-[`server.json`](../server.json) matches the **active 0.1.4 listing** in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), read back on 30 November 2026. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
+[`server.json`](../server.json) describes **0.2.0**. The [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) listed 0.1.4 as active when read back on 30 November 2026; submission of 0.2.0 is a separate step after npm publication and is recorded in [RELEASE.md](../RELEASE.md) once read back. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
 
 See [distribution review](DISTRIBUTION.md), [security reporting](../SECURITY.md), and the [official registry publishing guide](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx). Re-check publisher requirements at submission time. Do not describe provenance, SLSA levels or registry acceptance as completed without corresponding evidence.

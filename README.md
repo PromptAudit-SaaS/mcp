@@ -1,33 +1,117 @@
-# @promptaudit/mcp
+# PromptAudit MCP
 
 ![PromptAudit MCP – local masking for MCP clients and the CLI](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/banner.png)
 
-Local, reversible masking of personal data and developer secrets for MCP clients and the command line.
+**Mask personal data and secrets on your own machine before text reaches an AI model, and put the originals back afterwards.**
 
-- MIT · zero runtime dependencies · stdio · no network calls in the package
-- Shared local core: `@promptaudit/shield`
-- Checksum validation for IBAN, payment cards and ABA routing; structural rules for US SSNs
-- No registration, telemetry or licence checks; no proprietary platform modules
+An open-source MCP server and command-line tool. It runs locally over stdio, has zero runtime dependencies and opens no network connections.
 
-**Important:** Only explicitly supplied text is processed. Installing this server does not automatically intercept prompts or other tools. Masking later cannot undo disclosure of originals already sent to a model.
+`@promptaudit/mcp` · MIT · Node.js 18 or later · [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
-**Release status:** **0.1.4 is published on npm** and listed as active in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), verified on 30 November 2026. The downloaded npm artifact passed local CLI and stdio checks with fictional data. Registry inclusion is not certification or client approval; see [release evidence](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md).
+## See it work
 
-## Example with fictional data
+```bash
+npx @promptaudit/mcp@0.2.0 mask notes.txt
+```
+
+Before, `notes.txt`:
 
 ```text
-DB_PASSWORD=fictional-password
-Contact jane@example.com
-
-DB_PASSWORD=[SECRET_1]
-Contact [EMAIL_1]
+Customer: Ms Jane Miller, jane.miller@example.com, +41 44 668 18 00
+IBAN: GB82 WEST 1234 5698 7654 32
+Card: 4242 4242 4242 4242
+DATABASE_URL=postgres://app:fictional-password@db.example.com:5432/crm
+OPENAI_API_KEY=sk-proj-FICTIONALfictionalFICTIONALfictional1234567890abcd
 ```
+
+After, printed to the terminal; the file itself is not changed:
+
+```text
+Customer: Ms [NAME_1], [EMAIL_1], [PHONE_1]
+IBAN: [IBAN_1]
+Card: [CREDIT_CARD_1]
+DATABASE_URL=[DATABASE_URL_1]
+OPENAI_API_KEY=[SECRET_1]
+```
+
+All values are fictional. This is the output of the `mask` command. Values the patterns do not recognise stay as they are, so review the result before you share it.
+
+## Quick start
+
+**1. Check a file or a diff, nothing to install first**
+
+```bash
+npx @promptaudit/mcp@0.2.0 scan notes.txt
+git diff --no-ext-diff | npx @promptaudit/mcp@0.2.0 scan
+```
+
+`scan` prints category counts only, never the matched values. Exit code 0 means no supported pattern was detected, 1 means matches, 2 means an input error.
+
+**2. Add it to your MCP client**
+
+```bash
+npx @promptaudit/mcp@0.2.0 init                          # preview only, writes nothing
+npx @promptaudit/mcp@0.2.0 init --client cursor --write  # write after you have read the preview
+```
+
+Client profiles: `cursor`, `windsurf`, `claude` (Claude Desktop), `all`. For Claude Code:
+
+```sh
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.0
+```
+
+**3. Use the tools from your assistant**
+
+The client now offers `mask_text`, `scan_text`, `mask_json`, `scan_json`, `restore_text` and `restore_json`. Masking returns a local `session_id`; restoring with it returns the originals to the client.
+
+## Three ways to use it
+
+| You want to | Use | Where the originals are |
+|---|---|---|
+| Prepare text, logs or a diff before pasting it into any chat or tool | The CLI: `mask`, `scan`, `scan --staged`, commit hook | They stay on your machine; you share only the masked output |
+| Let an assistant mask and restore text or JSON it is working with | The MCP server in Cursor, Windsurf, Claude Desktop or Claude Code | The assistant supplied the text, so its model may already have seen it; restoring returns originals to the client |
+| Mask inside your own program, without a model in the loop | The [`@promptaudit/shield`](https://www.npmjs.com/package/@promptaudit/shield) library | In your process only |
+
+A fourth path is opt-in: read-only file tools that mask one named project file (CSV, TSV, JSON, JSON Lines, `.env`, logs, source code) inside a directory you choose. The assistant can then work from the masked version instead of reading the file itself; values the patterns miss stay visible. See [Project files](#project-files).
+
+## What it recognises
+
+- **Secrets:** OpenAI, Anthropic, AWS, GitHub and Slack key formats, private-key blocks, JWTs, Bearer values, database and message-broker URLs with credentials, typical `.env` password, secret and token assignments
+- **Personal and payment data:** email addresses, phone numbers in international `+` notation, names after English titles, IBAN for any country code, payment cards, US SSN, ABA routing numbers
+- **Checked, not guessed:** IBAN (mod-97), payment cards (Luhn) and ABA routing are masked only when the checksum passes; US SSNs follow the structural rules
+- **Your own terms:** up to 1,000 project names or identifiers per call
+
+This is pattern matching, not language understanding. Details and gaps: [Recognised patterns and limits](#recognised-patterns-and-limits).
+
+## What it does not do
+
+Only explicitly supplied text, JSON or explicitly named project files are processed. Installing this server does not automatically intercept prompts or other tools. Masking later cannot undo disclosure of originals already sent to a model.
+
+No registration, telemetry or licence checks. No proprietary platform modules.
+
+## Open source and the PromptAudit platform
+
+This package and its core, [`@promptaudit/shield`](https://github.com/PromptAudit-SaaS/shield), are MIT-licensed and complete on their own. They need no account and contact no PromptAudit service.
+
+[PromptAudit](https://promptaudit.ch) is a separate, proprietary Swiss platform for encrypted document exchange and for audit evidence of AI use in organisations. None of its code is part of this package, and the package does not unlock, require or report to it.
+
+## Contents
+
+- [Setup: preview first, write explicitly](#setup-preview-first-write-explicitly)
+- [Claude Code and enterprise review](#claude-code-and-enterprise-review)
+- [Tools and data flow](#tools-and-data-flow)
+- [Custom terms and JSON](#custom-terms-and-json)
+- [Project files](#project-files)
+- [Terminal and CI](#terminal-and-ci)
+- [Recognised patterns and limits](#recognised-patterns-and-limits)
+- [Release status](#release-status)
+- [Development and testing](#development-and-testing)
 
 ## Setup: preview first, write explicitly
 
 ```bash
-npx @promptaudit/mcp@0.1.4 init
-npx @promptaudit/mcp@0.1.4 init --client cursor --write
+npx @promptaudit/mcp@0.2.0 init
+npx @promptaudit/mcp@0.2.0 init --client cursor --write
 ```
 
 Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an explicit selection, only existing configuration directories are considered; this does not check whether the application is installed or running. Explicit client selection may create its directory. Configuration is never changed without `--write`. Existing files receive a private backup alongside the original; unrelated servers are preserved. Conflicting PromptAudit entries, invalid JSON and symbolic links are rejected, not overwritten. When configuring multiple clients, earlier changes may remain if a later client has a conflict.
@@ -49,7 +133,7 @@ Alternatively, configure a stdio MCP client manually:
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.1.4"]
+      "args": ["-y", "@promptaudit/mcp@0.2.0"]
     }
   }
 }
@@ -62,7 +146,7 @@ Alternatively, configure a stdio MCP client manually:
 Claude Code uses manual stdio configuration; `init --client claude` targets Claude Desktop, not Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.1.4
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.0
 ```
 
 Review project configuration and client permissions before use. This command is documented against vendor guidance, not an end-to-end client certification. Installing a server does not prevent original text reaching a model through other tools.
@@ -78,22 +162,76 @@ Review project configuration and client permissions before use. This command is 
 | `mask_json` | Masked JSON string values, categories and `session_id` | New session |
 | `restore_json` | **Originals returned to the client**, JSON-escaped | Idempotent within the session |
 | `restore_text` | **Originals returned to the calling client** | Idempotent within a valid session |
+| `scan_json` | Category counts and `clean` for JSON string values; no matched values or session | Idempotent |
+| `mask_file` | Masked content of one project file, `format`, `bytes`, `lines`, category counts and `session_id`; the file is not modified | New session |
+| `scan_file` | Category counts, `clean`, `format`, `bytes` and `lines` for one project file; no content, matched values or session | Idempotent |
 
-All four MCP tool annotation hints are declared. These are descriptive metadata, not technical access controls or external quality assurances.
+`scan_json`, `mask_file` and `scan_file` were added in 0.2.0; the two file tools exist only when the server is started with `--root <directory>`. All four MCP tool annotation hints are declared. These are descriptive metadata, not technical access controls or external quality assurances.
+
+**Response format since 0.2.0:** `mask_text`, `mask_json` and `mask_file` return the same JSON object in the text `content` block and in `structuredContent`: `masked`, `session_id`, `counts` and any file metadata. Clients that consume only text can therefore obtain the restoration reference. Use the `masked` field (not the complete response envelope) and its `session_id` for restoration. This does not guarantee a model will call the tool correctly; this version has not been retested in an installed desktop client. 0.1.4 returned only the masked text in the `content` block.
 
 **Restoration boundary:** `restore_text` and `restore_json` return originals in MCP responses. The client may pass them to its model. If originals must remain exclusively local, use the Shield library outside the model context for restoration, not the MCP tool. The mapping table itself stays in the server process.
 
-Sessions expire no later than **60 minutes after creation**, not after inactivity. Limits: 500 sessions and 8 million stored mapping characters; older sessions may be evicted earlier. Maximum input: 1 million characters per call. Sessions cannot be recovered after the process exits. Removing references does not guarantee physical RAM erasure; the operating system, memory dumps and the client are outside this boundary.
+Sessions expire no later than **60 minutes after creation**, not after inactivity. Limits: 500 sessions and 8 million stored mapping characters; older sessions may be evicted earlier. Maximum input: 1 million characters per call. Placeholders can be longer than the values they replace: a masking result above 1 million characters is refused with a fixed message instead of returning something that could not be restored, and a restoration whose output would exceed 2 million characters is refused before it is assembled. Expired sessions are removed by a timer in the server process, not only on the next tool call. Sessions cannot be recovered after the process exits. Removing references does not guarantee physical RAM erasure; the operating system, memory dumps and the client are outside this boundary.
 
 ## Custom terms and JSON
 
-`mask_text`, `scan_text` and `mask_json` optionally accept `custom_terms`: up to 1,000 terms of 1–256 UTF-16 code units each. Whole-word matching, case-insensitive, no regular expressions. Terms apply only to that call and extend the built-in patterns.
+`mask_text`, `scan_text`, `mask_json`, `scan_json`, `mask_file` and `scan_file` optionally accept `custom_terms`: up to 1,000 terms of 1–256 UTF-16 code units each. Whole-word matching, case-insensitive, no regular expressions. Terms apply only to that call and extend the built-in patterns.
 
 ```json
 {"name":"mask_json","arguments":{"json":"{\"project\":\"Orion\",\"contact\":\"jane@example.com\",\"amount\":9007199254740993}","custom_terms":["Orion"]}}
 ```
 
 For JSON, always use `restore_json` with the returned `session_id`: quotes and line breaks in originals are escaped correctly. `restore_text` is not a JSON serializer. Restoration is still deliberate disclosure to the client. Custom terms produce the `TERM` category. Placeholder-like values are reserved in the new JSON/custom-term path; the legacy text path without a term list is unchanged.
+
+## Project files
+
+Available from 0.2.0. Try it with fictional data first.
+
+**Off by default.** The server has no file access unless it is started with `--root <directory>`. Without that option only the six text and JSON tools exist, exactly as before; the directory the client happens to start the server in is never used.
+
+`mask_file` reads **one named file** and returns its masked content; `scan_file` returns category counts only. Neither tool writes, renames or deletes anything, lists directories or follows links.
+
+```json
+{"name":"mask_file","arguments":{"path":"data/customers.csv"}}
+```
+
+```text
+id,dsn,note                                          id,dsn,note
+1,postgres://user:fictional@db.example.com/app,keep  1,[DATABASE_URL_1],keep
+```
+
+**Project directory.** Files are read only below the one directory named with `--root <directory>`. The filesystem root and the user's home directory are refused; a `--root` that is missing or too broad stops the server at start instead of starting without file tools.
+
+```json
+{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.0", "--root", "/absolute/path/to/project"] } } }
+```
+
+With a reviewed local copy, use `"command": "node"` and `"args": ["/absolute/path/to/dist/cli.js", "--root", "/absolute/path/to/project"]` instead.
+
+`--no-files` removes both file tools from discovery and from calls even when `--root` is set, for example in a shared configuration.
+
+**Refused, with a fixed reason and without partial output:** paths that resolve outside the project directory (decided before any filesystem access), symbolic links anywhere on the path, directories and special files, files above 1 MB, files that are not UTF-8 text or contain NUL bytes, and files with more than 10,000 distinct detected values. PDF, Office documents and images are therefore not supported.
+
+**Structure by file extension.** The response field `format` names what was applied:
+
+| Extension | `format` | Masked unit | Kept unchanged |
+|---|---|---|---|
+| `.csv` | `csv` | Each cell; delimiter comma, semicolon, tab or vertical bar, detected from the first line | Delimiters, line endings, quoting of untouched cells, number of cells per row (checked after masking) |
+| `.tsv`, `.tab` | `tsv` | Each cell | As above |
+| `.json` | `json` | String values | Keys, number lexemes, whitespace |
+| `.jsonl`, `.ndjson` | `jsonl` | String values per line | Keys, numbers, line endings |
+| anything else | `text` | Whole text | Text between matches |
+
+Cell-wise masking exists because plain-text patterns can cross column borders: a credential URL or `PASSWORD=` value otherwise extends over the following commas, and tab-separated digit columns can be read as one card number. A file that does not parse in its declared format is masked as plain text and reported as `text`: masking is never skipped, only the structure promise is dropped. Structure handling covers up to 200,000 cells or 50,000 JSON lines; larger files within the 1 MB limit are masked as plain text.
+
+**Limits that matter.**
+
+- Detection is the same pattern set as for text. Values it does not recognise are returned to the caller **unmasked**, including every JSON key and JSON number, names without titles, addresses and most `.env` values whose key is not a password/secret/token name.
+- The file tools are a separate read path. Client rules that deny the client's own file reading do not apply to them; deny the tool in the client or start the server without `--root`.
+- Restore a masked JSON file with `restore_json`. `restore_text` reinserts originals as they were: in a CSV, an original containing a double quote is not re-escaped.
+- The path check and the read are separate steps. A process that can replace directories inside the project while the tool runs is outside this boundary, as are hard links created inside the project. The opened file itself is validated, not only its name.
+- Windows and macOS were not exercised; tests ran on Linux with fictional files.
 
 ## Terminal and CI
 
@@ -103,13 +241,13 @@ git diff --no-ext-diff | promptaudit-mcp scan
 promptaudit-mcp scan fixture.txt
 ```
 
-`scan` exit codes: 0 = no supported pattern detected, 1 = matches, 2 = input/processing error. `clean: true` means only “no supported pattern detected”. `mask` does not rewrite the source file. Output may contain undetected sensitive data and must be reviewed before sharing. File access occurs only in the CLI when a file is explicitly supplied; the MCP server has no file or Git access tools.
+`scan` exit codes: 0 = no supported pattern detected, 1 = matches, 2 = input/processing error. `clean: true` means only “no supported pattern detected”. `mask` does not rewrite the source file. Output may contain undetected sensitive data and must be reviewed before sharing. The CLI reads a file only when it is explicitly supplied. The MCP server reads files only through the two opt-in file tools above and has no Git access tools. The CLI `mask` command masks files as plain text.
 
 Useful as a local building block for text preparation, support logs and Git diffs. Non-developers can also use a compatible MCP client; the data flow, not the profession, determines suitability. Lovable or web chats can receive text already masked locally, but there is no direct automatic integration with this stdio server.
 
-### 0.1.4: directory and staged checks
+### Directory and staged checks
 
-The following commands are included in published **0.1.4**, not in 0.1.3. Install and review the exact npm artifact locally before use. Hooks require a fixed local executable, not a runtime `npx` download.
+The following commands are available since 0.1.4. Install and review the exact npm artifact locally before use. Hooks require a fixed local executable, not a runtime `npx` download.
 
 ```sh
 node /absolute/path/to/local/cli.js scan ./config
@@ -131,7 +269,11 @@ An installed hook refuses commits for exit 1 **and** exit 2. A missing/moved run
 
 OpenAI, Anthropic, AWS, GitHub and Slack key patterns; private-key blocks; JWTs; credential-bearing PostgreSQL/MySQL/MongoDB/Redis/AMQP URLs; Bearer values; typical `.env` password/secret/token assignments; IBAN; payment cards; US SSNs; ABA routing; email; international phone numbers; names following English titles.
 
-These rules are pattern matching, not language understanding. New key formats, names without titles, free-form addresses, encoded values and complex or multiline `.env` values may remain undetected. `mask_json` processes serialized JSON: string values only, at most 64 nesting levels and 50,000 strings. Keys, number lexemes (including large integers), whitespace and structure remain unchanged and **unprotected**. Invalid input is rejected. CSV processing is not part of this release; free-text masking does not guarantee syntax preservation. Existing placeholder-like input may collide during restoration. Normalization removes invisible characters and folds full-width characters; restoration returns the normalized matched values.
+These rules are pattern matching, not language understanding. New key formats, names without titles, free-form addresses, encoded values and complex or multiline `.env` values may remain undetected. `mask_json` processes serialized JSON: string values only, at most 64 nesting levels and 50,000 strings. Keys, number lexemes (including large integers), whitespace and structure remain unchanged and **unprotected**. Invalid input is rejected. CSV/TSV are processed cell by cell only through `mask_file` and `scan_file`. Free-text masking does not guarantee syntax preservation. Existing placeholder-like input may collide during restoration. Normalization removes invisible characters and folds full-width characters; restoration returns the normalized matched values.
+
+## Release status
+
+This document describes **0.2.0**. Compared with 0.1.4 it adds `scan_json`, the opt-in file tools `mask_file` and `scan_file` described under [Project files](#project-files), and the session reference in the text of every masking response. 0.1.4 was published on npm and listed as active in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), verified on 30 November 2026. What has been verified for each version, including the npm artifact and the Registry entry for 0.2.0, is recorded in the [release evidence](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
 
 ## Development and testing
 
@@ -143,7 +285,7 @@ bun run build
 node dist/cli.js --version
 ```
 
-The build bundles only this adapter and the Shield source; Node.js 18 or later is required. Tests use fictional values and cover tools, session expiry, setup, CLI and stdio. No guaranteed directory ratings or certification.
+The build bundles only this adapter and the Shield source; Node.js 18 or later is required. Tests use fictional values and cover tools, session expiry, setup, CLI, stdio and the file boundary. No guaranteed directory ratings or certification.
 
 Project: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit
 

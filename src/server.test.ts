@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { callTool, clearSessions, handle, LIMITS, ALL_TOOLS as TOOLS } from "./server";
+import { callTool, clearSessions, configureFiles, handle, LIMITS, ALL_TOOLS as TOOLS } from "./server";
 
 afterEach(clearSessions);
 function mask(source: string) {
@@ -11,6 +11,18 @@ function mask(source: string) {
 }
 
 describe("MCP-Werkzeuge", () => {
+  test("text-only clients restore using only the mask response content", () => {
+    const source = "Contact jane@example.com";
+    const result = callTool("mask_text", { text: source });
+    const content = result.content[0]?.text;
+    if (content === undefined) throw new Error("Missing MCP text response");
+    const payload = JSON.parse(content) as { masked: string; session_id: string; counts: Record<string, number> };
+    expect<unknown>(payload).toEqual(result.structuredContent);
+    expect(payload.counts).toEqual({ EMAIL: 1 });
+    expect(payload.session_id).toMatch(/^[a-f0-9]{32}$/);
+    expect(content).not.toContain("jane@example.com");
+    expect(callTool("restore_text", { text: payload.masked, session_id: payload.session_id }).content[0]?.text).toBe(source);
+  });
   test("maskiert Personendaten und Schlüssel reversibel ohne Originale in der Antwort", () => {
     const source = "Key sk-proj-abcdefghijklmnopqrstuvwx mail jane@example.com";
     const result = mask(source);
@@ -42,7 +54,7 @@ describe("MCP-Werkzeuge", () => {
     expect(callTool("scan_text", { text: "a@example.com" })).toEqual(callTool("scan_text", { text: "a@example.com" }));
     const args = { text: first.masked, session_id: first.session };
     expect(callTool("restore_text", args)).toEqual(callTool("restore_text", args));
-    expect(TOOLS.map((tool) => tool.annotations.idempotentHint)).toEqual([false, true, true, false, true]);
+    expect(TOOLS.map((tool) => tool.annotations.idempotentHint)).toEqual([false, true, true, false, true, true, false, true]);
   });
   test("Sitzung endet nach exakt 60 Minuten ab Erstellung, Abrufe verlängern sie nicht", () => {
     const clock = spyOn(Date, "now").mockReturnValue(1_000);
@@ -72,6 +84,70 @@ describe("MCP-Werkzeuge", () => {
     expect(callTool("restore_text", { text: "x", session_id: "a".repeat(65) }).isError).toBe(true);
     expect(JSON.stringify(callTool("secret-name", {}))).not.toContain("secret-name");
   });
+  test("Node-Zufallsquelle: Sitzungsreferenz entsteht ohne globales WebCrypto", () => {
+    const holder = globalThis as { crypto?: unknown };
+    const original = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+    Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
+    try {
+      expect(holder.crypto).toBeUndefined();
+      expect(mask("a@example.com").session).toMatch(/^[a-f0-9]{32}$/);
+    } finally { if (original) Object.defineProperty(globalThis, "crypto", original); }
+  });
+  test("abgelaufene Sitzung wird ohne weiteren Werkzeugaufruf entfernt", () => {
+    const timers = spyOn(globalThis, "setTimeout");
+    try {
+      const result = mask("a@example.com");
+      const call = timers.mock.calls.find((entry) => entry[1] === LIMITS.sessionTtlMs);
+      const expire = call?.[0];
+      if (typeof expire !== "function") throw new Error("Ablauf-Timer fehlt");
+      // Die Uhr bleibt stehen: nur der Timer selbst darf die Zuordnung entfernen.
+      const clock = spyOn(Date, "now").mockReturnValue(Date.now());
+      try {
+        expire();
+        expect(callTool("restore_text", { text: result.masked, session_id: result.session }).content[0]?.text).toBe("Unknown or expired session.");
+      } finally { clock.mockRestore(); }
+    } finally { timers.mockRestore(); }
+  });
+  test("jede angenommene Maskierung lässt sich zurückwandeln; zu grosse Ausgabe wird fest abgelehnt", () => {
+    const fits = "a@b.co ".repeat(90_000);
+    const result = mask(fits);
+    expect(result.masked.length).toBeGreaterThan(fits.length);
+    expect(result.masked.length).toBeLessThanOrEqual(LIMITS.text);
+    expect(callTool("restore_text", { text: result.masked, session_id: result.session }).content[0]?.text).toBe(fits);
+    const refused = callTool("mask_text", { text: "a@b.co ".repeat(140_000) });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toBe("Masked output exceeds the size limit; split the input.");
+    expect(refused.structuredContent).toBeUndefined();
+  });
+  test("Rückwandlung begrenzt die vergrösserte Ausgabe vor der Zusammensetzung", () => {
+    const secret = "p".repeat(20_000);
+    const result = mask("DB_PASSWORD=" + secret);
+    const token = result.masked.slice("DB_PASSWORD=".length);
+    expect(token).toMatch(/^\[[A-Z_]+_\d+\]$/);
+    const within = callTool("restore_text", { text: token.repeat(99), session_id: result.session });
+    expect(within.isError).toBeUndefined();
+    expect(within.content[0]?.text.length).toBe(99 * secret.length);
+    for (const repeats of [101, 1_000]) {
+      const refused = callTool("restore_text", { text: token.repeat(repeats), session_id: result.session });
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0]?.text).toBe("Restored output exceeds the size limit.");
+    }
+    const json = callTool("restore_json", { json: JSON.stringify({ values: Array.from({ length: 101 }, () => token) }), session_id: result.session });
+    expect(json.isError).toBe(true);
+    expect(json.content[0]?.text).toBe("Restored output exceeds the size limit.");
+  });
+  test("JSON-Rückwandlung zählt die Escape-Vergrösserung mit", () => {
+    const secret = "\u0001".repeat(60_000);
+    const masked = callTool("mask_json", { json: JSON.stringify({ k: "DB_PASSWORD=" + secret }) });
+    const payload = masked.structuredContent;
+    if (payload?.masked === undefined || payload.session_id === undefined) throw new Error("Maskierung fehlgeschlagen");
+    const token = /\[[A-Z_]+_\d+\]/.exec(payload.masked)?.[0];
+    if (token === undefined) throw new Error("Platzhalter fehlt");
+    const single = callTool("restore_json", { json: JSON.stringify({ k: token }), session_id: payload.session_id });
+    expect(single.isError).toBeUndefined();
+    const refused = callTool("restore_json", { json: JSON.stringify({ values: Array.from({ length: 6 }, () => token) }), session_id: payload.session_id });
+    expect(refused.content[0]?.text).toBe("Restored output exceeds the size limit.");
+  });
   test("leere Eingabe und explizites Leeren funktionieren", () => {
     expect(mask("").masked).toBe("");
     const result = mask("a@example.com");
@@ -81,8 +157,10 @@ describe("MCP-Werkzeuge", () => {
 });
 
 describe("JSON-RPC", () => {
-  test("deklariert genau fünf Werkzeuge und alle vier Hinweise", () => {
-    expect(TOOLS.map((tool) => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "mask_json", "restore_json"]);
+  test("deklariert genau acht Werkzeuge und alle vier Hinweise", () => {
+    expect(TOOLS.map((tool) => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "mask_json", "restore_json", "scan_json", "mask_file", "scan_file"]);
+    // Glama-Hinweis: Sitzungsdauer steht bereits beim Maskieren im Schema, nicht erst beim Wiederherstellen.
+    for (const tool of TOOLS.filter((entry) => entry.name.startsWith("mask_"))) expect(tool.description).toContain("expires at most 60 minutes after creation");
     for (const tool of TOOLS) {
       expect(tool.annotations.readOnlyHint).toBe(true);
       expect(tool.annotations.destructiveHint).toBe(false);
@@ -92,7 +170,9 @@ describe("JSON-RPC", () => {
         expect(typeof (field as { description?: unknown }).description).toBe("string");
       }
     }
-    expect(handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })?.result).toEqual({ tools: TOOLS });
+    // Ohne ausdrücklich genannten Projektordner werden die beiden Dateiwerkzeuge nicht angeboten.
+    configureFiles({});
+    expect(handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })?.result).toEqual({ tools: TOOLS.filter((tool) => !tool.name.endsWith("_file")) });
   });
   test("handelt unterstützte Protokollversion aus und spiegelt keine beliebige Version", () => {
     const init = (version: string) => handle({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: version } })?.result;
