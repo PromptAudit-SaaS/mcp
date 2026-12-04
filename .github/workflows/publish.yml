@@ -23,6 +23,6 @@ jobs:
       - run: bun audit
       - run: bun run build
       - run: bun scripts/release-policy.ts
+      # npm CLI >=11.5.1 uses the package's configured GitHub OIDC trusted publisher.
       - run: npm publish --access public --provenance
-        env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
       - run: node dist/cli.js --version

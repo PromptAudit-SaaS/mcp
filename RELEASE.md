@@ -1,6 +1,6 @@
 # Consolidated release checklist
 
-Published npm artifacts are MCP **0.2.0** and Shield **0.1.2**. They are immutable. New source and community files on GitHub do not change those artifacts.
+Published npm artifacts are MCP **0.2.0** and Shield **0.2.0** (MCP 0.2.0 still vendors the Shield 0.1.2 engine). They are immutable. New source and community files on GitHub do not change those artifacts.
 
 ## 0.2.0 publication evidence — 2 December 2026
 
@@ -12,6 +12,13 @@ Published npm artifacts are MCP **0.2.0** and Shield **0.1.2**. They are immutab
 - [Separate Registry workflow](https://github.com/PromptAudit-SaaS/mcp/actions/runs/46900613307) completed with GitHub OIDC and the Sigstore-verified pinned publisher v1.8.1. The [official Registry API](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) returned version 0.2.0, status `active`, latest, published at `2026-12-02T14:16:15.798233Z`. Inclusion is not certification or approval for regulated workloads.
 - Not performed: Windows or macOS checks, any installed AI client with this version, a Shield republish.
 - Observed: plain `init` stops with the generic error when a directory on a client's configuration path is a symbolic link (for example a linked `~/.config`), because linked paths are refused by design; naming another client explicitly works.
+
+## 0.2.1 candidate — 4 December 2026
+
+Owner approval for MCP 0.2.1 was given on 4 December 2026. This is a source candidate, not an npm artifact, GitHub release or Registry listing. Package, executable, setup target and Registry descriptor are aligned to 0.2.1. README commands remain pinned to the published 0.2.0 until the new artifact is verified. Publication is held for npm Trusted Publishing configuration and passing standalone CI with all Git fixtures.
+
+- Tool descriptions and server instructions rewritten after directory feedback (Glama tool-definition review): each tool names when to use it and which sibling to use instead, the placeholder form `[CATEGORY_n]`, the returned fields, size limits and error cases; `custom_terms` is described as an addition to the built-in detectors. Tool behaviour, names, schemas' types and limits are unchanged.
+- Four tests compare these statements with real calls. No directory score has been measured for the new wording.
 
 The following preparation notes are historical evidence recorded before publication.
 

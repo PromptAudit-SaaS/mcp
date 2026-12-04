@@ -1,6 +1,6 @@
 {
   "name": "@promptaudit/mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "mcpName": "io.github.PromptAudit-SaaS/mcp",
   "description": "Local MCP server and CLI that reversibly masks PII and API keys in text, JSON, CSV and project files before they reach an LLM. Zero runtime dependencies, stdio only, no network.",
   "license": "MIT",

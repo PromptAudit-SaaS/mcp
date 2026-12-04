@@ -786,7 +786,7 @@ function maskFileText(text, extension, terms) {
 }
 
 // src/server.ts
-var VERSION = "0.2.0";
+var VERSION = "0.2.1";
 var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, restored: 2000000, storedCharacters: 8000000 };
 var MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16384;
 
@@ -842,59 +842,62 @@ function restoreBounded(value, map, budget, json) {
   return restored;
 }
 var summary = (counts) => Object.entries(counts).map(([key, count]) => `${key}: ${count}`).join(", ") || "none";
-var termsSchema = { type: "array", maxItems: TERM_LIMITS.count, items: { type: "string", minLength: 1, maxLength: TERM_LIMITS.length }, description: "Custom terms for this call only; up to 1000 terms of 1–256 UTF-16 code units each. Whole words, case-insensitive; no regular expressions." };
-var sessionNote = "The returned session_id is valid only in this local server process and expires at most 60 minutes after creation; keep it to restore the placeholders.";
-var pathSchema = { type: "string", minLength: 1, maxLength: FILE_LIMITS.path, description: "File path relative to the project directory the server was started with (--root). Paths outside it, symbolic links, directories, non-UTF-8 files and files above 1 MB are refused." };
+var termsSchema = { type: "array", maxItems: TERM_LIMITS.count, items: { type: "string", minLength: 1, maxLength: TERM_LIMITS.length }, description: "Optional extra literal terms for this call only, e.g. project code names or client names. They are added to the built-in detectors, never used instead of them; omit the field to use the built-in detectors alone. Up to 1000 terms of 1–256 UTF-16 code units each, matched as whole words, case-insensitively; no regular expressions. Matches are reported under the category TERM (placeholders [TERM_n] when masking); built-in detections take priority. The term list is not kept after the call." };
+var sessionNote = "The session_id is 32 hexadecimal characters, valid only in this local server process and expires at most 60 minutes after creation; it ends earlier when the process exits or when memory limits (500 sessions, 8,000,000 stored characters) evict the oldest session. Keep it unchanged to restore the placeholders.";
+var maskResult = "Returns one JSON object, identical in the text content and in structuredContent: `masked` (the input with every detected value replaced by a placeholder of the form [CATEGORY_n], e.g. [EMAIL_1] or [IBAN_1]; the same value receives the same placeholder within one call), `session_id` and `counts` (distinct masked values per category). The placeholder-to-original mapping is never returned.";
+var scanResult = "Returns the text `Detected: CATEGORY: n, …` (or `Detected: none`) and structuredContent with `counts` (distinct detected values per category) and `clean` (true when nothing was detected). No placeholders, no session_id and no stored mapping, so there is nothing to restore.";
+var patternNote = "Detection is pattern-based (e-mail addresses, phone numbers, IBANs, card numbers, names after a title, database URLs, API keys, private keys and similar secrets): values that match no pattern stay unmasked, and this tool does not intercept anything automatically.";
+var pathSchema = { type: "string", minLength: 1, maxLength: FILE_LIMITS.path, description: "File path relative to the project directory the server was started with (--root), e.g. `data/customers.csv`. Paths outside it, symbolic links, directories, non-UTF-8 files and files above 1 MB are refused with an error; nothing is listed or written." };
 var TOOLS = [
   {
     name: "mask_text",
-    description: `Locally masks explicitly supplied text with placeholders. Pattern-based, no automatic interception. Originals remain in the local process until session expiry; output contains masked text, categories and a session reference, not the mapping. ${sessionNote}`,
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to mask. Only this text is processed; the package itself makes no network calls. The calling client may already have received the input." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
+    description: `Replaces sensitive values in free-form text with reversible placeholders, entirely in this local process. Use it for prose, logs, code or .env-style text you already hold as a string and want to pass on without the original values. Use mask_json instead when the input is serialized JSON that must stay valid, mask_file (when offered) for a project file you have not read yet, and scan_text when you only need to know whether anything would be detected. ${patternNote} ${maskResult} Invisible characters are removed and full-width characters folded, so \`masked\` can differ slightly from the input outside the placeholders. Inputs above 1,000,000 characters and results that would exceed that size are refused with an error; split the text. ${sessionNote} Pass \`masked\` (or a model answer that still contains the placeholders) with the session_id to restore_text.`,
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to mask, at most 1,000,000 characters; an empty string is accepted. Only this text is processed and the package itself makes no network calls. The calling client may already have received the input." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
     annotations: { title: "Mask text", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "scan_text",
-    description: "Counts detected sensitive categories in supplied text without returning matched values. Does not retain mappings; no guarantee that undetected secrets are absent.",
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to scan only. The response contains categories and counts, not matched values." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
+    description: `Checks free-form text for sensitive values and reports only how many were found per category, never the values themselves. Use it to decide whether text needs masking or to verify that text is clean before sharing it; use mask_text when you need the masked text back, scan_json for serialized JSON and scan_file (when offered) for a project file. ${scanResult} ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the text is free of secrets.`,
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to scan, at most 1,000,000 characters. The response contains categories and counts, not matched values." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
     annotations: { title: "Scan text", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "restore_text",
-    description: "Restores originals for a valid local session. WARNING: output contains originals visible to the calling client and potentially its model. For exclusively local restoration, use the Shield library outside the model context.",
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Masked text with placeholders from an earlier mask_text or mask_file result." }, session_id: { type: "string", maxLength: 64, description: "Session reference from that result; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["text", "session_id"], additionalProperties: false },
+    description: "Puts the original values back into text that contains placeholders from an earlier mask_text or mask_file call of this server process. Use it only when the caller is meant to see the originals again, typically for the final answer; use restore_json instead when the text is JSON, because only that tool escapes restored values so the JSON stays valid. Requires the session_id returned by the masking call. Returns the restored text as plain text content, without structuredContent. Placeholders unknown to the session are left unchanged; an unknown, expired or evicted session_id returns the error `Unknown or expired session.`, and output above 2,000,000 characters is refused. Nothing is modified and the session stays usable until it expires. WARNING: the output contains originals visible to the calling client and potentially its model. For exclusively local restoration, use the Shield library outside the model context.",
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Text containing [CATEGORY_n] placeholders from an earlier mask_text or mask_file result, e.g. the `masked` value or a model answer that reuses the placeholders; at most 1,000,000 characters." }, session_id: { type: "string", maxLength: 64, description: "The `session_id` from that masking result (32 hexadecimal characters), passed unchanged; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["text", "session_id"], additionalProperties: false },
     annotations: { title: "Restore originals", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
 ];
 var JSON_TOOLS = [
   {
     name: "mask_json",
-    description: `Locally masks string values in explicitly supplied JSON. Keys, number lexemes and structure stay unchanged and unprotected; invalid or excessively nested JSON is rejected. ${sessionNote}`,
-    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Serialized JSON, not an object; only string values are masked. Do not place secrets in keys or numbers." }, custom_terms: termsSchema }, required: ["json"], additionalProperties: false },
+    description: `Replaces sensitive values inside the string values of a serialized JSON document with reversible placeholders, entirely in this local process, and returns JSON with the same structure. Use it for API payloads, tool arguments or records that must remain valid JSON; use mask_text for anything that is not JSON, mask_file (when offered) for a .json or .jsonl project file, and scan_json when you only need counts. Keys, numbers, booleans, whitespace and nesting stay byte-for-byte unchanged and are therefore not protected: do not rely on it for secrets in keys or numbers. ${patternNote} ${maskResult} Here \`masked\` is itself a serialized JSON string. Invalid JSON, more than 64 nesting levels, more than 50,000 strings or more than 1,000,000 characters are refused with an error. ${sessionNote} Restore with restore_json so that restored values are escaped correctly.`,
+    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: 'The JSON document as one serialized string (e.g. `{"email":"a@example.com"}`), not a JSON object; at most 1,000,000 characters. Only string values are masked. Do not place secrets in keys or numbers.' }, custom_terms: termsSchema }, required: ["json"], additionalProperties: false },
     annotations: { title: "Mask JSON values", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "restore_json",
-    description: "Restores JSON string values with correct escaping. WARNING: originals become visible to the client and potentially its model.",
-    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Valid serialized JSON with placeholders; keys and numbers stay unchanged." }, session_id: { type: "string", maxLength: 64, description: "Local session reference; expires no later than 60 minutes after creation." } }, required: ["json", "session_id"], additionalProperties: false },
+    description: "Puts the original values back into serialized JSON whose string values contain placeholders from an earlier mask_json (or JSON mask_file) call of this server process, escaping each restored value so the result stays valid JSON. Use it only when the caller is meant to see the originals again; use restore_text for anything that is not JSON. Requires the session_id returned by the masking call. Returns the restored JSON as plain text content, without structuredContent; keys, numbers and structure are unchanged. Placeholders unknown to the session are left unchanged; invalid JSON is refused, an unknown, expired or evicted session_id returns the error `Unknown or expired session.`, and output above 2,000,000 characters is refused. Nothing is modified and the session stays usable until it expires. WARNING: originals become visible to the calling client and potentially its model.",
+    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Valid serialized JSON, as one string, whose string values contain [CATEGORY_n] placeholders; at most 1,000,000 characters. Keys and numbers stay unchanged." }, session_id: { type: "string", maxLength: 64, description: "The `session_id` from the masking result (32 hexadecimal characters), passed unchanged; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["json", "session_id"], additionalProperties: false },
     annotations: { title: "Restore JSON originals", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "scan_json",
-    description: "Counts detected sensitive categories in the string values of supplied JSON without returning matched values. Keys and numbers are not inspected. Does not retain mappings; no guarantee that undetected secrets are absent.",
-    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Serialized JSON to scan only. The response contains categories and counts, not matched values." }, custom_terms: termsSchema }, required: ["json"], additionalProperties: false },
+    description: `Checks the string values of a serialized JSON document for sensitive values and reports only how many were found per category, never the values themselves. Use it to decide whether a payload needs masking; use mask_json when you need the masked JSON back, scan_text for anything that is not JSON and scan_file (when offered) for a project file. Keys and numbers are not inspected; invalid JSON is refused with an error. ${scanResult} ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the document is free of secrets.`,
+    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "The JSON document as one serialized string, not a JSON object; at most 1,000,000 characters. The response contains categories and counts, not matched values." }, custom_terms: termsSchema }, required: ["json"], additionalProperties: false },
     annotations: { title: "Scan JSON values", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
 ];
 var FILE_TOOLS = [
   {
     name: "mask_file",
-    description: `Reads one local UTF-8 text file inside the server's project directory and returns its masked content; the file is never modified and originals are not returned. CSV/TSV cells, JSON and JSON Lines string values are masked individually so that columns, keys and numbers keep their structure; other files are masked as plain text. Pattern-based: undetected values in the file reach the caller unmasked. ${sessionNote}`,
+    description: `Reads one local UTF-8 text file inside the server's project directory and returns its content with sensitive values replaced by reversible placeholders; the file is never modified and originals are not returned. Use it instead of reading the file directly when its content should reach you only in masked form; use mask_text or mask_json for content you already hold as a string, and scan_file when you only need counts. CSV/TSV cells and JSON or JSON Lines string values are masked individually so that columns, keys and numbers keep their structure; other files, and files that do not parse in the format of their extension, are masked as plain text. ${patternNote} Undetected values in the file therefore reach the caller unmasked. ${maskResult} The object also carries \`format\` (\`text\`, \`csv\`, \`tsv\`, \`json\` or \`jsonl\`, as actually applied), \`bytes\` and \`lines\`. ${sessionNote} Restore with restore_json when \`format\` is \`json\`, otherwise with restore_text.`,
     inputSchema: { type: "object", properties: { path: pathSchema, custom_terms: termsSchema }, required: ["path"], additionalProperties: false },
     annotations: { title: "Mask a project file", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "scan_file",
-    description: "Reads one local UTF-8 text file inside the server's project directory and returns only detected categories and counts, never file content or matched values. Does not retain mappings; no guarantee that undetected secrets are absent.",
+    description: `Reads one local UTF-8 text file inside the server's project directory and reports only how many sensitive values were found per category, never file content or matched values; the file is never modified. Use it to check a file before reading or sharing it; use mask_file when you need the masked content, and scan_text or scan_json for content you already hold as a string. ${scanResult} structuredContent also carries \`format\` (\`text\`, \`csv\`, \`tsv\`, \`json\` or \`jsonl\`), \`bytes\` and \`lines\`. ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the file is free of secrets.`,
     inputSchema: { type: "object", properties: { path: pathSchema, custom_terms: termsSchema }, required: ["path"], additionalProperties: false },
     annotations: { title: "Scan a project file", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
@@ -986,7 +989,7 @@ function handle(input) {
     case "initialize": {
       const requested = params["protocolVersion"];
       const versions = ["2024-11-05", "2025-03-26", "2025-06-18"];
-      return ok({ protocolVersion: typeof requested === "string" && versions.includes(requested) ? requested : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "promptaudit", title: "PromptAudit Shield", version: VERSION }, instructions: (files.root !== undefined ? "Only explicitly supplied text, JSON or named project files are masked; no automatic interception. File tools read inside the server's project directory only and never modify files. " : "Only explicitly supplied text or JSON is masked; no automatic interception and no file access. ") + "restore_text and restore_json return originals to the calling client. Sessions expire within 60 minutes after creation or earlier on memory eviction." });
+      return ok({ protocolVersion: typeof requested === "string" && versions.includes(requested) ? requested : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "promptaudit", title: "PromptAudit Shield", version: VERSION }, instructions: (files.root !== undefined ? "Only explicitly supplied text, JSON or named project files are masked; no automatic interception. File tools read inside the server's project directory only and never modify files. Choose by input: *_text for free-form text, *_json for serialized JSON that must stay valid, *_file for a named project file. " : "Only explicitly supplied text or JSON is masked; no automatic interception and no file access. Choose by input: *_text for free-form text, *_json for serialized JSON that must stay valid. ") + "scan_* tools only count detections; mask_* tools return placeholders such as [EMAIL_1] plus a session_id; restore_* tools need that session_id. restore_text and restore_json return originals to the calling client. Sessions expire within 60 minutes after creation or earlier on memory eviction." });
     }
     case "ping":
       return ok({});
@@ -1006,7 +1009,7 @@ import { lstatSync as lstatSync2, existsSync, readFileSync, mkdirSync, writeFile
 import { dirname, join as join2, resolve as resolve2, parse as parse2 } from "node:path";
 import { randomUUID } from "node:crypto";
 var CLIENTS = ["claude", "cursor", "windsurf"];
-var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.0"] };
+var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.1"] };
 var MAX_CONFIG_BYTES = 1e6;
 function configPath(client, env) {
   if (client === "cursor")

@@ -156,6 +156,49 @@ describe("MCP-Werkzeuge", () => {
   });
 });
 
+describe("Werkzeugbeschreibungen entsprechen dem Verhalten", () => {
+  const described = (name: string) => TOOLS.find((tool) => tool.name === name)?.description ?? "";
+  test("Platzhalterform, gleiche Werte, Sitzungsreferenz und Zählung wie beschrieben", () => {
+    const result = callTool("mask_text", { text: "a@example.com b@example.com a@example.com", custom_terms: ["Falcon"] });
+    expect(result.structuredContent?.masked).toBe("[EMAIL_1] [EMAIL_2] [EMAIL_1]");
+    expect(result.structuredContent?.counts).toEqual({ EMAIL: 2 });
+    expect(result.structuredContent?.session_id).toMatch(/^[a-f0-9]{32}$/);
+    expect(described("mask_text")).toContain("[CATEGORY_n]");
+    // Eigene Begriffe ergänzen die eingebaute Erkennung und erscheinen als TERM.
+    const terms = callTool("mask_text", { text: "Project Falcon, a@example.com", custom_terms: ["falcon"] });
+    expect(terms.structuredContent?.masked).toBe("Project [TERM_1], [EMAIL_1]");
+  });
+  test("Prüfwerkzeuge liefern nur Zählung und clean, keine Sitzung", () => {
+    const hit = callTool("scan_text", { text: "a@example.com" });
+    expect(hit.content[0]?.text).toBe("Detected: EMAIL: 1");
+    expect(hit.structuredContent).toEqual({ counts: { EMAIL: 1 }, clean: false });
+    const none = callTool("scan_json", { json: '{"note":"hello"}' });
+    expect(none.content[0]?.text).toBe("Detected: none");
+    expect(none.structuredContent).toEqual({ counts: {}, clean: true });
+  });
+  test("Rückwandlung: unbekannte Platzhalter bleiben, Sitzung bleibt nutzbar, feste Fehlermeldung", () => {
+    const { masked, session } = mask("a@example.com");
+    const once = callTool("restore_text", { text: `${masked} [EMAIL_9]`, session_id: session });
+    expect(once.content[0]?.text).toBe("a@example.com [EMAIL_9]");
+    expect(once.structuredContent).toBeUndefined();
+    expect(callTool("restore_text", { text: masked, session_id: session }).content[0]?.text).toBe("a@example.com");
+    expect(callTool("restore_text", { text: masked, session_id: "0".repeat(32) }).content[0]?.text).toBe("Unknown or expired session.");
+    expect(described("restore_text")).toContain("Unknown or expired session.");
+  });
+  test("jedes Werkzeug nennt Einsatz, Alternative und Rückgabe; Maskierwerkzeuge nennen das passende Rückwandlungswerkzeug", () => {
+    for (const tool of TOOLS) {
+      expect(tool.description).toMatch(/Use it /);
+      expect(tool.description).toMatch(/Returns /);
+      const kind = tool.name.split("_")[1];
+      const siblings = TOOLS.filter((other) => other.name !== tool.name && (other.name.startsWith(tool.name.split("_")[0] + "_") || other.name.endsWith("_" + kind)));
+      expect(siblings.some((other) => tool.description.includes(other.name))).toBe(true);
+    }
+    expect(described("mask_text")).toContain("restore_text");
+    expect(described("mask_json")).toContain("restore_json");
+    expect(described("mask_file")).toContain("restore_json");
+  });
+});
+
 describe("JSON-RPC", () => {
   test("deklariert genau acht Werkzeuge und alle vier Hinweise", () => {
     expect(TOOLS.map((tool) => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "mask_json", "restore_json", "scan_json", "mask_file", "scan_file"]);
