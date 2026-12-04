@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mcp-registry-0.2.0
+  group: mcp-registry-0.2.1
   cancel-in-progress: false
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
       - name: Checkout the approved immutable release source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 677db578cd36d2584404a466363e3ca1e9f5b3be
+          ref: 1b771e3f17e5806382ec905cb104a3904595be6e
           persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -37,7 +37,7 @@ jobs:
           import assert from 'node:assert/strict';
           const descriptor = JSON.parse(readFileSync('server.json', 'utf8'));
           const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
-          assert.equal(manifest.version, '0.2.0');
+          assert.equal(manifest.version, '0.2.1');
           assert.equal(manifest.name, '@promptaudit/mcp');
           assert.equal(manifest.mcpName, 'io.github.PromptAudit-SaaS/mcp');
           assert.equal(descriptor.name, manifest.mcpName);
@@ -45,7 +45,7 @@ jobs:
           assert.equal(descriptor.packages.length, 1);
           assert.equal(descriptor.packages[0].identifier, manifest.name);
           assert.equal(descriptor.packages[0].version, manifest.version);
-          const response = await fetch('https://registry.npmjs.org/@promptaudit%2fmcp/0.2.0');
+          const response = await fetch('https://registry.npmjs.org/@promptaudit/mcp/0.2.1');
           assert.equal(response.status, 200);
           const published = await response.json();
           assert.equal(published.name, manifest.name);
@@ -75,7 +75,7 @@ jobs:
         run: ./mcp-publisher validate server.json
       - name: Authenticate using GitHub's short-lived identity
         run: ./mcp-publisher login github-oidc
-      - name: Submit version 0.2.0 to the MCP Registry
+      - name: Submit version 0.2.1 to the MCP Registry
         run: ./mcp-publisher publish
       - name: Remove ephemeral Registry credentials
         if: always()

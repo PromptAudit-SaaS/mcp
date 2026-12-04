@@ -1,6 +1,6 @@
 # Consolidated release checklist
 
-Published npm artifacts are MCP **0.2.0** and Shield **0.2.0** (MCP 0.2.0 still vendors the Shield 0.1.2 engine). They are immutable. New source and community files on GitHub do not change those artifacts.
+MCP **0.2.1** is published on GitHub and npm. The downloaded npm artifact was verified on 4 December 2026; the detector engine is unchanged. Registry submission remains separate and is prepared, not accepted.
 
 ## 0.2.0 publication evidence — 2 December 2026
 
@@ -13,12 +13,15 @@ Published npm artifacts are MCP **0.2.0** and Shield **0.2.0** (MCP 0.2.0 still 
 - Not performed: Windows or macOS checks, any installed AI client with this version, a Shield republish.
 - Observed: plain `init` stops with the generic error when a directory on a client's configuration path is a symbolic link (for example a linked `~/.config`), because linked paths are refused by design; naming another client explicitly works.
 
-## 0.2.1 candidate — 4 December 2026
+## 0.2.1 publication evidence — 4 December 2026
 
-Owner approval for MCP 0.2.1 was given on 4 December 2026. This is a source candidate, not an npm artifact, GitHub release or Registry listing. Package, executable, setup target and Registry descriptor are aligned to 0.2.1. README commands remain pinned to the published 0.2.0 until the new artifact is verified. Publication is held for npm Trusted Publishing configuration and passing standalone CI with all Git fixtures.
-
-- Tool descriptions and server instructions rewritten after directory feedback (Glama tool-definition review): each tool names when to use it and which sibling to use instead, the placeholder form `[CATEGORY_n]`, the returned fields, size limits and error cases; `custom_terms` is described as an addition to the built-in detectors. Tool behaviour, names, schemas' types and limits are unchanged.
-- Four tests compare these statements with real calls. No directory score has been measured for the new wording.
+- Immutable [GitHub release v0.2.1](https://github.com/PromptAudit-SaaS/mcp/releases/tag/v0.2.1), approved source `1b771e3f17e5806382ec905cb104a3904595be6e`.
+- [npm publication workflow 47264400026](https://github.com/PromptAudit-SaaS/mcp/actions/runs/47264400026) succeeded with GitHub OIDC/provenance and 201 tests, zero failures, including real Git fixtures. No long-lived npm token is used.
+- npm artifact read-back: version 0.2.1; SHA-1 `deff451167d1e3a64a5f548d021bb02d8551081e`, matching the owner's npm confirmation. The prior read-back compared its contents with the approved candidate and exercised CLI/stdio with fictional input. npm responses were temporarily inconsistent; the unencoded scoped version URL returned 0.2.1 again during this documentation update.
+- Owner Windows Claude Desktop screenshots on 4 December 2026 show one fictional email masked as `[EMAIL_1]`, a returned session reference, and successful restoration. The exact running version is not displayed. Names without titles and company names remained unmasked; custom-term masking was not tested. No full Windows/macOS or client certification is established.
+- Glama screenshots show release 0.2.1, average TDQS 3.8/5 over five evaluated tools and Maintenance B. The evaluation commentary quotes earlier wording and does not match the revised descriptions; whether the issue is caching, extraction or another cause is unverified. No rating improvement is established. Six tools are offered by default and two additional file tools with `--root`; there is no `restore_file` tool.
+- Registry read-back still shows 0.2.0 as latest. The manual workflow now targets the approved immutable 0.2.1 source and requires the matching npm ownership marker. It has not been dispatched as part of this preparation.
+- GitHub documentation pins are updated separately; this does not rewrite the immutable README inside npm 0.2.1. No npm republish, website, customer data or tool behaviour change.
 
 The following preparation notes are historical evidence recorded before publication.
 

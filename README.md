@@ -6,12 +6,12 @@
 
 An open-source MCP server and command-line tool. It runs locally over stdio, has zero runtime dependencies and opens no network connections.
 
-`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.0 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
+`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.1 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
 ## See it work
 
 ```bash
-npx @promptaudit/mcp@0.2.0 mask notes.txt
+npx @promptaudit/mcp@0.2.1 mask notes.txt
 ```
 
 Before, `notes.txt`:
@@ -41,8 +41,8 @@ All values are fictional. This is the output of the `mask` command. Values the p
 **1. Check a file or a diff, nothing to install first**
 
 ```bash
-npx @promptaudit/mcp@0.2.0 scan notes.txt
-git diff --no-ext-diff | npx @promptaudit/mcp@0.2.0 scan
+npx @promptaudit/mcp@0.2.1 scan notes.txt
+git diff --no-ext-diff | npx @promptaudit/mcp@0.2.1 scan
 ```
 
 `scan` prints category counts only, never the matched values. Exit code 0 means no supported pattern was detected, 1 means matches, 2 means an input error.
@@ -50,14 +50,14 @@ git diff --no-ext-diff | npx @promptaudit/mcp@0.2.0 scan
 **2. Add it to your MCP client**
 
 ```bash
-npx @promptaudit/mcp@0.2.0 init                          # preview only, writes nothing
-npx @promptaudit/mcp@0.2.0 init --client cursor --write  # write after you have read the preview
+npx @promptaudit/mcp@0.2.1 init                          # preview only, writes nothing
+npx @promptaudit/mcp@0.2.1 init --client cursor --write  # write after you have read the preview
 ```
 
 Client profiles: `cursor`, `windsurf`, `claude` (Claude Desktop), `all`. For Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.0
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.1
 ```
 
 **3. Use the tools from your assistant**
@@ -110,8 +110,8 @@ This package and its core, [`@promptaudit/shield`](https://github.com/PromptAudi
 ## Setup: preview first, write explicitly
 
 ```bash
-npx @promptaudit/mcp@0.2.0 init
-npx @promptaudit/mcp@0.2.0 init --client cursor --write
+npx @promptaudit/mcp@0.2.1 init
+npx @promptaudit/mcp@0.2.1 init --client cursor --write
 ```
 
 Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an explicit selection, only existing configuration directories are considered; this does not check whether the application is installed or running. Explicit client selection may create its directory. Configuration is never changed without `--write`. Existing files receive a private backup alongside the original; unrelated servers are preserved. Conflicting PromptAudit entries, invalid JSON and symbolic links are rejected, not overwritten. When configuring multiple clients, earlier changes may remain if a later client has a conflict.
@@ -133,7 +133,7 @@ Alternatively, configure a stdio MCP client manually:
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.0"]
+      "args": ["-y", "@promptaudit/mcp@0.2.1"]
     }
   }
 }
@@ -146,7 +146,7 @@ Alternatively, configure a stdio MCP client manually:
 Claude Code uses manual stdio configuration; `init --client claude` targets Claude Desktop, not Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.0
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.1
 ```
 
 Review project configuration and client permissions before use. This command is documented against vendor guidance, not an end-to-end client certification. Installing a server does not prevent original text reaching a model through other tools.
@@ -168,7 +168,7 @@ Review project configuration and client permissions before use. This command is 
 
 `scan_json`, `mask_file` and `scan_file` were added in 0.2.0; the two file tools exist only when the server is started with `--root <directory>`. All four MCP tool annotation hints are declared. These are descriptive metadata, not technical access controls or external quality assurances.
 
-**Response format since 0.2.0:** `mask_text`, `mask_json` and `mask_file` return the same JSON object in the text `content` block and in `structuredContent`: `masked`, `session_id`, `counts` and any file metadata. Clients that consume only text can therefore obtain the restoration reference. Use the `masked` field (not the complete response envelope) and its `session_id` for restoration. This does not guarantee a model will call the tool correctly; this version has not been retested in an installed desktop client. 0.1.4 returned only the masked text in the `content` block.
+**Response format since 0.2.0:** `mask_text`, `mask_json` and `mask_file` return the same JSON object in the text `content` block and in `structuredContent`: `masked`, `session_id`, `counts` and any file metadata. Clients that consume only text can therefore obtain the restoration reference. Use the `masked` field (not the complete response envelope) and its `session_id` for restoration. This does not guarantee a model will call the tool correctly; an owner-provided Windows Claude Desktop screenshot on 4 December 2026 shows one successful email mask/restore round trip after restarting with `@latest`; the exact running version is not shown, and this is not complete client or OS validation. 0.1.4 returned only the masked text in the `content` block.
 
 **Restoration boundary:** `restore_text` and `restore_json` return originals in MCP responses. The client may pass them to its model. If originals must remain exclusively local, use the Shield library outside the model context for restoration, not the MCP tool. The mapping table itself stays in the server process.
 
@@ -204,7 +204,7 @@ id,dsn,note                                          id,dsn,note
 **Project directory.** Files are read only below the one directory named with `--root <directory>`. The filesystem root and the user's home directory are refused; a `--root` that is missing or too broad stops the server at start instead of starting without file tools.
 
 ```json
-{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.0", "--root", "/absolute/path/to/project"] } } }
+{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.1", "--root", "/absolute/path/to/project"] } } }
 ```
 
 With a reviewed local copy, use `"command": "node"` and `"args": ["/absolute/path/to/dist/cli.js", "--root", "/absolute/path/to/project"]` instead.
@@ -273,7 +273,7 @@ These rules are pattern matching, not language understanding. New key formats, n
 
 ## Release status
 
-This document describes **0.2.0**. Compared with 0.1.4 it adds `scan_json`, the opt-in file tools `mask_file` and `scan_file` described under [Project files](#project-files), and the session reference in the text of every masking response. **0.2.0 is published on npm** and listed as active and latest in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), both read back on 2 December 2026. The downloaded npm artifact passed local CLI, stdio and file-tool checks with fictional data on Linux. What has been verified for each version is recorded in the [release evidence](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
+This document describes **0.2.1**, published on npm on 4 December 2026 and verified by downloading its artifact. It clarifies tool selection, response fields, limits and error cases; the detector engine and tool behaviour are unchanged from 0.2.0. The official MCP Registry still lists **0.2.0** as latest at the 4 December read-back; the separate 0.2.1 submission is prepared, not accepted. The immutable npm archive still contains the README that shipped with the release; this GitHub README is updated separately. Release and narrowly scoped client observations are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
 
 ## Development and testing
 
