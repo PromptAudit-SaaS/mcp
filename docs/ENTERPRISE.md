@@ -1,6 +1,6 @@
 # Enterprise integration and security review
 
-**Scope:** `@promptaudit/mcp` **0.2.1**, local stdio transport. The npm 0.2.1 artifact was read back on 4 December 2026; the official MCP Registry still lists 0.2.0 as latest ([RELEASE.md](../RELEASE.md)). This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
+**Scope:** `@promptaudit/mcp` **0.2.1**, local stdio transport. The npm 0.2.1 artifact was read back on 4 December 2026; the separate official MCP Registry submission succeeded and API read-back confirmed 0.2.1 as active and latest ([RELEASE.md](../RELEASE.md)). This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
 
 ## 1. Decision summary
 
@@ -147,6 +147,6 @@ No Claude Desktop/Claude Code end-to-end installation is certified by this docum
 
 ## 8. Registry publication
 
-[`server.json`](../server.json) prepares **0.2.1**; it is not yet an accepted listing. The latest accepted version remains **0.2.0** in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp), read back on 2 December 2026. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
+[`server.json`](../server.json) matches the accepted **0.2.1** listing in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp). Read-back on 4 December 2026 confirmed status `active` and `isLatest: true`. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
 
 See [distribution review](DISTRIBUTION.md), [security reporting](../SECURITY.md), and the [official registry publishing guide](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx). Re-check publisher requirements at submission time. Do not describe provenance, SLSA levels or registry acceptance as completed without corresponding evidence.

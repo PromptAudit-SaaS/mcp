@@ -1,6 +1,6 @@
 # Consolidated release checklist
 
-MCP **0.2.1** is published on GitHub and npm. The downloaded npm artifact was verified on 4 December 2026; the detector engine is unchanged. Registry submission remains separate and is prepared, not accepted.
+MCP **0.2.1** is published on GitHub and npm. The downloaded npm artifact was verified on 4 December 2026; the detector engine is unchanged. The separate Registry submission succeeded on 4 December 2026; API read-back confirmed 0.2.1 as active and latest.
 
 ## 0.2.0 publication evidence — 2 December 2026
 
@@ -20,7 +20,7 @@ MCP **0.2.1** is published on GitHub and npm. The downloaded npm artifact was ve
 - npm artifact read-back: version 0.2.1; SHA-1 `deff451167d1e3a64a5f548d021bb02d8551081e`, matching the owner's npm confirmation. The prior read-back compared its contents with the approved candidate and exercised CLI/stdio with fictional input. npm responses were temporarily inconsistent; the unencoded scoped version URL returned 0.2.1 again during this documentation update.
 - Owner Windows Claude Desktop screenshots on 4 December 2026 show one fictional email masked as `[EMAIL_1]`, a returned session reference, and successful restoration. The exact running version is not displayed. Names without titles and company names remained unmasked; custom-term masking was not tested. No full Windows/macOS or client certification is established.
 - Glama screenshots show release 0.2.1, average TDQS 3.8/5 over five evaluated tools and Maintenance B. The evaluation commentary quotes earlier wording and does not match the revised descriptions; whether the issue is caching, extraction or another cause is unverified. No rating improvement is established. Six tools are offered by default and two additional file tools with `--root`; there is no `restore_file` tool.
-- Registry read-back still shows 0.2.0 as latest. The manual workflow now targets the approved immutable 0.2.1 source and requires the matching npm ownership marker. It has not been dispatched as part of this preparation.
+- [Separate Registry workflow 47268791393](https://github.com/PromptAudit-SaaS/mcp/actions/runs/47268791393) completed successfully after explicit owner approval. Exact npm version/ownership checks, Sigstore publisher verification, descriptor validation and GitHub OIDC authentication all succeeded. The official Registry API returned version 0.2.1, status `active`, `isLatest: true`, published at `2026-12-04T04:44:48.071831Z`. This confirms listing, not certification or endorsement.
 - GitHub documentation pins are updated separately; this does not rewrite the immutable README inside npm 0.2.1. No npm republish, website, customer data or tool behaviour change.
 
 The following preparation notes are historical evidence recorded before publication.

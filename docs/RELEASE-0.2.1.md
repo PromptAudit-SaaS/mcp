@@ -1,6 +1,6 @@
 # MCP 0.2.1 candidate evidence
 
-Owner approval and npm Trusted Publishing configured: 4 December 2026. **GitHub and npm 0.2.1 published; artifact read-back completed.** See [RELEASE.md](../RELEASE.md) for publication, client-observation and directory evidence. Registry remains on 0.2.0; submission is prepared, not dispatched.
+Owner approval and npm Trusted Publishing configured: 4 December 2026. **GitHub and npm 0.2.1 published; artifact read-back completed.** See [RELEASE.md](../RELEASE.md) for publication, client-observation and directory evidence. The separate Registry submission succeeded on 4 December 2026; API read-back confirmed 0.2.1 as active and latest.
 
 - Standalone candidate: branch `release-0.2.1`, commit `1b771e3f17e5806382ec905cb104a3904595be6e`.
 - [Standalone CI run 47258083848](https://github.com/PromptAudit-SaaS/mcp/actions/runs/47258083848): Node 22 and 24, **201 passed each, zero failed, zero skipped**. Both complete logs were read, including all 14 real Git fixtures. Frozen install, strict types, dependency audit, actual tarball policy and MCPB validation passed. Publication uses Node 24; its recorded npm CLI is 11.19.1, above the OIDC minimum 11.5.1.
@@ -11,4 +11,4 @@ Owner approval and npm Trusted Publishing configured: 4 December 2026. **GitHub 
 
 Changes: clearer instructions, descriptions and parameter explanations for eight tools; version alignment; tokenless OIDC publication workflow. Existing tool behaviour and detector engine remain unchanged. GitHub README pins now target verified npm 0.2.1; the npm archive itself is immutable.
 
-Remaining: separately dispatch the prepared Registry workflow and verify acceptance. Resolve the mismatch between Glama evaluation commentary and revised definitions without assuming a cache refresh. Complete Windows/macOS file and hook checks and independent security review remain unperformed. The owner screenshots show a successful Windows text round trip but not the exact running version.
+Remaining: resolve the mismatch between Glama evaluation commentary and revised definitions without assuming a cache refresh. Complete Windows/macOS file and hook checks and independent security review remain unperformed. The owner screenshots show a successful Windows text round trip but not the exact running version.

@@ -273,7 +273,7 @@ These rules are pattern matching, not language understanding. New key formats, n
 
 ## Release status
 
-This document describes **0.2.1**, published on npm on 4 December 2026 and verified by downloading its artifact. It clarifies tool selection, response fields, limits and error cases; the detector engine and tool behaviour are unchanged from 0.2.0. The official MCP Registry still lists **0.2.0** as latest at the 4 December read-back; the separate 0.2.1 submission is prepared, not accepted. The immutable npm archive still contains the README that shipped with the release; this GitHub README is updated separately. Release and narrowly scoped client observations are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
+This document describes **0.2.1**, published on npm on 4 December 2026 and verified by downloading its artifact. It clarifies tool selection, response fields, limits and error cases; the detector engine and tool behaviour are unchanged from 0.2.0. The official MCP Registry accepted **0.2.1** on 4 December 2026; its API returned status `active` and `isLatest: true` after the separate publication workflow completed successfully. The immutable npm archive still contains the README that shipped with the release; this GitHub README is updated separately. Release and narrowly scoped client observations are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
 
 ## Development and testing
 
