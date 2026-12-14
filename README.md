@@ -8,6 +8,8 @@ An open-source MCP server and command-line tool. It runs locally over stdio, has
 
 `@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.1 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
+[Choose a local workflow](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/WORKFLOWS.md) · [Open source and organisational requirements](#open-source-and-the-promptaudit-platform)
+
 ## See it work
 
 ```bash
@@ -94,6 +96,20 @@ No registration, telemetry or licence checks. No proprietary platform modules.
 This package and its core, [`@promptaudit/shield`](https://github.com/PromptAudit-SaaS/shield), are MIT-licensed and complete on their own. They need no account and contact no PromptAudit service.
 
 [PromptAudit](https://promptaudit.ch) is a separate, proprietary Swiss platform for encrypted document exchange and for audit evidence of AI use in organisations. None of its code is part of this package, and the package does not unlock, require or report to it.
+
+### From a local workflow to an organisational requirement
+
+Start with the MIT tool when you need an explicit, application-controlled masking step. If your organisation also needs browser workflows, encrypted document exchange or evidence of captured AI use, review the separate platform rather than assuming this package provides those capabilities:
+
+| Requirement | Where to evaluate it | Boundary |
+|---|---|---|
+| Local text, JSON or explicit project-file preparation | This package and the [Shield library](https://github.com/PromptAudit-SaaS/shield) | Pattern coverage only; no automatic interception or compliance guarantee |
+| Recognised-data masking in supported browser AI workflows | [PromptAudit Guard](https://promptaudit.ch/anleitung) | Browser/tool coverage and detection limits apply; this MIT package is not the Guard |
+| Prepare masked input and restore a reply locally | [AI automation workflow](https://promptaudit.ch/ki-gateway) | Review unrecognised values before forwarding; not a universal model integration |
+| Encrypted incoming and outgoing document exchange | [SecureDrop](https://promptaudit.ch/securedrop) and [SecureSend](https://promptaudit.ch/securesend) | Separate products and access requirements; not supplied by this package |
+| Review requirements for captured AI-use evidence | [Organisational evaluation](https://promptaudit.ch/demo-anfrage) | Integrity evidence does not prove detection completeness, absence of disclosure or legal compliance |
+
+Using or contributing to the open-source tools does not require a platform account, paid subscription or sales contact. The platform does not receive your package inputs or local mappings. International teams can evaluate the MIT tools independently; platform availability, contracts and deployment suitability require a separate assessment.
 
 ## Contents
 
