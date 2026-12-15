@@ -12,32 +12,6 @@ For developers looking for **PII masking, secret scanning and local LLM-security
 
 [Choose a local workflow](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/WORKFLOWS.md) · [Open source and organisational requirements](#open-source-and-the-promptaudit-platform)
 
-## Connect Cursor or Claude Desktop
-
-Requires Node.js 18 or later and the desktop client. Choose **one** client below. `npx` may download the package; the running server opens no network connections.
-
-### Cursor
-
-```sh
-npx @promptaudit/mcp@0.2.1 init --client cursor
-npx @promptaudit/mcp@0.2.1 init --client cursor --write
-```
-
-### Claude Desktop
-
-```sh
-npx @promptaudit/mcp@0.2.1 init --client claude
-npx @promptaudit/mcp@0.2.1 init --client claude --write
-```
-
-**Run the first line, review the proposed configuration, then run the second only if you accept it.** Existing unrelated servers are preserved, existing configuration is backed up, and conflicting entries are refused. Restart the client if required, then check that PromptAudit's tools appear.
-
-Try with fictional data: ask your assistant to call `mask_text` on `Email: jane.miller@example.com`. Keep the returned `session_id`; use it with `restore_text` and the returned masked text to try the local round trip. Restoration returns the original to the client.
-
-**Not an automatic privacy firewall:** text supplied by your assistant may already have reached its model. Installing this server does not intercept other prompts or tools, and restoration may expose originals to the model. For pre-model masking, use the CLI example below before sharing text, or review the opt-in [project file tools](#project-files) and control other file-reading paths. Unrecognised values remain readable.
-
-See [client configuration and acceptance limits](docs/CLIENTS.md) for platform paths, manual setup and checks not yet performed.
-
 ## See it work
 
 ```bash
@@ -65,6 +39,36 @@ OPENAI_API_KEY=[SECRET_1]
 ```
 
 All values are fictional. This is the output of the `mask` command. Values the patterns do not recognise stay as they are, so review the result before you share it.
+
+- **Nothing leaves your machine at runtime:** zero runtime dependencies and no network connections. `npx` itself may download the package.
+- **Checked, not guessed:** IBANs (mod-97), payment cards (Luhn) and ABA routing numbers are masked only when the checksum passes, not on digit patterns alone.
+- **Reversible:** the placeholder map stays in local process memory. Over MCP, restoring returns the originals to the calling client.
+
+## Connect Cursor or Claude Desktop
+
+Requires Node.js 18 or later and the desktop client. Choose **one** client below. `npx` may download the package; the running server opens no network connections.
+
+### Cursor
+
+```sh
+npx @promptaudit/mcp@0.2.1 init --client cursor
+npx @promptaudit/mcp@0.2.1 init --client cursor --write
+```
+
+### Claude Desktop
+
+```sh
+npx @promptaudit/mcp@0.2.1 init --client claude
+npx @promptaudit/mcp@0.2.1 init --client claude --write
+```
+
+**Run the first line, review the proposed configuration, then run the second only if you accept it.** Existing unrelated servers are preserved, existing configuration is backed up, and conflicting entries are refused. Restart the client if required, then check that PromptAudit's tools appear.
+
+Try with fictional data: ask your assistant to call `mask_text` on `Email: jane.miller@example.com`. Keep the returned `session_id`; use it with `restore_text` and the returned masked text to try the local round trip. Restoration returns the original to the client.
+
+**Not an automatic privacy firewall:** text supplied by your assistant may already have reached its model. Installing this server does not intercept other prompts or tools, and restoration may expose originals to the model. For pre-model masking, use the CLI example above before sharing text, or review the opt-in [project file tools](#project-files) and control other file-reading paths. Unrecognised values remain readable.
+
+See [client configuration and acceptance limits](docs/CLIENTS.md) for platform paths, manual setup and checks not yet performed.
 
 ## Quick start
 
