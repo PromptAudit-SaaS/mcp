@@ -1,6 +1,6 @@
 # Enterprise integration and security review
 
-**Scope:** `@promptaudit/mcp` **0.2.1**, local stdio transport. The npm 0.2.1 artifact was read back on 4 December 2026; the separate official MCP Registry submission succeeded and API read-back confirmed 0.2.1 as active and latest ([RELEASE.md](../RELEASE.md)). This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
+**Scope:** `@promptaudit/mcp` **0.2.2**, local stdio transport. The npm 0.2.2 artifact was read back on 15 December 2026; the separate official MCP Registry submission succeeded and API read-back confirmed 0.2.2 as active and latest ([RELEASE.md](../RELEASE.md)). This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
 
 ## 1. Decision summary
 
@@ -50,7 +50,7 @@ See [client configuration](CLIENTS.md) for paths and vendor references. Merge in
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.1"]
+      "args": ["-y", "@promptaudit/mcp@0.2.2"]
     }
   }
 }
@@ -63,7 +63,7 @@ See [client configuration](CLIENTS.md) for paths and vendor references. Merge in
 The automatic `init --client claude` profile targets **Claude Desktop**, not Claude Code. Claude Code supports manual local stdio configuration:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.1
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.2
 ```
 
 Project scope writes `.mcp.json`; inspect the change and obtain required workspace approval. Do not overwrite an existing project configuration. Equivalent entry:
@@ -74,7 +74,7 @@ Project scope writes `.mcp.json`; inspect the change and obtain required workspa
     "promptaudit": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.1"]
+      "args": ["-y", "@promptaudit/mcp@0.2.2"]
     }
   }
 }
@@ -147,6 +147,6 @@ No Claude Desktop/Claude Code end-to-end installation is certified by this docum
 
 ## 8. Registry publication
 
-[`server.json`](../server.json) matches the accepted **0.2.1** listing in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp). Read-back on 4 December 2026 confirmed status `active` and `isLatest: true`. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
+[`server.json`](../server.json) matches the accepted **0.2.2** listing in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp). Read-back on 15 December 2026 confirmed status `active` and `isLatest: true`. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
 
 See [distribution review](DISTRIBUTION.md), [security reporting](../SECURITY.md), and the [official registry publishing guide](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx). Re-check publisher requirements at submission time. Do not describe provenance, SLSA levels or registry acceptance as completed without corresponding evidence.
