@@ -1,6 +1,6 @@
 {
   "name": "@promptaudit/mcp",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "mcpName": "io.github.PromptAudit-SaaS/mcp",
   "description": "Local PII and secret masking for AI agent workflows, Cursor and Claude Desktop. MIT CLI and stdio MCP server with reversible data masking, zero runtime dependencies and no network calls.",
   "license": "MIT",

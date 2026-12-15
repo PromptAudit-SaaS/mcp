@@ -786,7 +786,7 @@ function maskFileText(text, extension, terms) {
 }
 
 // src/server.ts
-var VERSION = "0.2.1";
+var VERSION = "0.2.2";
 var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, restored: 2000000, storedCharacters: 8000000 };
 var MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16384;
 
@@ -1009,7 +1009,7 @@ import { lstatSync as lstatSync2, existsSync, readFileSync, mkdirSync, writeFile
 import { dirname, join as join2, resolve as resolve2, parse as parse2 } from "node:path";
 import { randomUUID } from "node:crypto";
 var CLIENTS = ["claude", "cursor", "windsurf"];
-var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.1"] };
+var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.2"] };
 var MAX_CONFIG_BYTES = 1e6;
 function configPath(client, env) {
   if (client === "cursor")
