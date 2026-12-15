@@ -6,7 +6,7 @@ PromptAudit MCP is a local command-line tool and stdio MCP server, not a graphic
 
 ## Using the project
 
-- The README provides text-based installation instructions and code examples. The decorative banner is not required to follow them.
+- The README provides text-based installation instructions and code examples. The decorative banner is not required to follow them. The looping terminal recording in the README repeats an example that is printed as text directly below it; it has no sound and no flashing content.
 - Run `promptaudit-mcp --help` for text command help. CLI commands can be invoked from the keyboard; their presentation depends on the terminal.
 - MCP tools exchange structured protocol messages. The MCP client is responsible for accessible controls, labels and presentation of tool results; protocol tests do not establish client accessibility.
 - Setup questions can be raised in [Discussions](https://github.com/PromptAudit-SaaS/mcp/discussions); reproducible barriers can be reported in [Issues](https://github.com/PromptAudit-SaaS/mcp/issues).

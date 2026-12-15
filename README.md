@@ -14,6 +14,10 @@ For developers looking for **PII masking, secret scanning and local LLM-security
 
 ## See it work
 
+![Terminal recording: a notes file with a fictional name, email address, phone number, IBAN, card number, database URL and API key is printed, then the mask command prints the same lines with numbered placeholders](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/demo.gif)
+
+The recording shows the output of the published 0.2.1 command; placeholder highlighting was added for readability. The same example as text:
+
 ```bash
 npx @promptaudit/mcp@0.2.1 mask notes.txt
 ```
@@ -44,9 +48,9 @@ All values are fictional. This is the output of the `mask` command. Values the p
 - **Checked, not guessed:** IBANs (mod-97), payment cards (Luhn) and ABA routing numbers are masked only when the checksum passes, not on digit patterns alone.
 - **Reversible:** the placeholder map stays in local process memory. Over MCP, restoring returns the originals to the calling client.
 
-## Connect Cursor or Claude Desktop
+## Connect Cursor, Claude Desktop or Claude Code
 
-Requires Node.js 18 or later and the desktop client. Choose **one** client below. `npx` may download the package; the running server opens no network connections.
+Requires Node.js 18 or later and the client. Choose **one** client below. `npx` may download the package; the running server opens no network connections.
 
 ### Cursor
 
@@ -63,6 +67,15 @@ npx @promptaudit/mcp@0.2.1 init --client claude --write
 ```
 
 **Run the first line, review the proposed configuration, then run the second only if you accept it.** Existing unrelated servers are preserved, existing configuration is backed up, and conflicting entries are refused. Restart the client if required, then check that PromptAudit's tools appear.
+
+### Claude Code
+
+```sh
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.1
+claude mcp get promptaudit
+```
+
+Claude Code is configured with its own command, not with `init`. `--scope project` writes `.mcp.json` in the current project: review it before committing, and approve the server when Claude Code asks. The second line shows whether the server connected. This follows the [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp); an installed Claude Code session has not been verified here.
 
 Try with fictional data: ask your assistant to call `mask_text` on `Email: jane.miller@example.com`. Keep the returned `session_id`; use it with `restore_text` and the returned masked text to try the local round trip. Restoration returns the original to the client.
 
@@ -83,7 +96,7 @@ git diff --no-ext-diff | npx @promptaudit/mcp@0.2.1 scan
 
 **2. Add it to your MCP client**
 
-Use the [Cursor / Claude Desktop setup above](#connect-cursor-or-claude-desktop): preview first, then explicitly accept the write.
+Use the [Cursor / Claude Desktop / Claude Code setup above](#connect-cursor-claude-desktop-or-claude-code): for Cursor and Claude Desktop preview first, then explicitly accept the write.
 
 Client profiles: `cursor`, `windsurf`, `claude` (Claude Desktop), `all`. For Claude Code:
 
