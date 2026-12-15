@@ -44,6 +44,8 @@ def frame(c1,show_src,c2,show_out,cursor):
     return im
 frames=[];dur=[]
 def add(im,ms): frames.append(im); dur.append(ms)
+# The first frame is the complete result, so a paused player or a preview still shows the example.
+add(frame(cmd1,True,cmd2,len(out),0),3500)
 add(frame("",False,None,0,1),700)
 for i in range(2,len(cmd1)+1,2): add(frame(cmd1[:i],False,None,0,1),70)
 add(frame(cmd1,False,None,0,1),300)
@@ -51,7 +53,7 @@ add(frame(cmd1,True,"",0,2),2200)
 for i in range(3,len(cmd2)+1,3): add(frame(cmd1,True,cmd2[:i],0,2),60)
 add(frame(cmd1,True,cmd2,0,2),500)
 for n in range(1,len(out)+1): add(frame(cmd1,True,cmd2,n,0),260)
-for k in range(5):
+for k in range(2):
     add(frame(cmd1,True,cmd2,len(out),3),700); add(frame(cmd1,True,cmd2,len(out),0),700)
 pal=frames[-1].quantize(colors=32,dither=Image.Dither.NONE)
 q=[fr.quantize(palette=pal,dither=Image.Dither.NONE) for fr in frames]
