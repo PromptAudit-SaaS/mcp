@@ -8,20 +8,20 @@ import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 describe('local distribution boundary', () => {
-  const pkg = { name: '@promptaudit/mcp', version: '0.2.1', mcpName: 'io.github.PromptAudit-SaaS/mcp' };
-  test('release candidate 0.2.1 is consistent across manifest, runtime, installer and registry', () => {
+  const pkg = { name: '@promptaudit/mcp', version: '0.2.2', mcpName: 'io.github.PromptAudit-SaaS/mcp' };
+  test('release candidate 0.2.2 is consistent across manifest, runtime, installer and registry', () => {
     const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { name: string; version: string; mcpName: string };
     const descriptor: unknown = JSON.parse(readFileSync(new URL('../server.json', import.meta.url), 'utf8'));
-    expect(manifest.version).toBe('0.2.1');
-    expect(VERSION).toBe('0.2.1');
-    expect(SERVER_CONFIG.args).toEqual(['-y', '@promptaudit/mcp@0.2.1']);
+    expect(manifest.version).toBe('0.2.2');
+    expect(VERSION).toBe('0.2.2');
+    expect(SERVER_CONFIG.args).toEqual(['-y', '@promptaudit/mcp@0.2.2']);
     expect(descriptor).toEqual(distributionMetadata(manifest).server);
   });
   test('registry and local bundle use the exact package version', () => {
     const data = distributionMetadata(pkg);
-    expect(data.server.version).toBe('0.2.1');
-    expect(data.server.packages[0]?.version).toBe('0.2.1');
-    expect(data.manifest.version).toBe('0.2.1');
+    expect(data.server.version).toBe('0.2.2');
+    expect(data.server.packages[0]?.version).toBe('0.2.2');
+    expect(data.manifest.version).toBe('0.2.2');
   });
   test('only a local stdio executable is configured', () => {
     const data = distributionMetadata(pkg);

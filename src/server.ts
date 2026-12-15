@@ -4,7 +4,7 @@ import { transformSerializedJson } from "./shield/tool-calls";
 import { customTerms, maskInput, TERM_LIMITS } from "./masking";
 import { FILE_LIMITS, FileError, maskFileText, readWorkspaceFile, workspaceRoot, type FileFormat } from "./file";
 
-export const VERSION = "0.2.1";
+export const VERSION = "0.2.2";
 export const LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1_000_000, restored: 2_000_000, storedCharacters: 8_000_000 } as const;
 export const MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16_384;
 interface Session { map: Map<string, string>; expires: number; size: number; timer: ReturnType<typeof setTimeout> }

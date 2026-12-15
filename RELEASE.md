@@ -2,6 +2,16 @@
 
 MCP **0.2.1** is published on GitHub and npm. The downloaded npm artifact was verified on 4 December 2026; the detector engine is unchanged. The separate Registry submission succeeded on 4 December 2026; API read-back confirmed 0.2.1 as active and latest.
 
+## 0.2.2 candidate preparation — 15 December 2026
+
+Package, CLI/stdio version, setup target and registry descriptor are aligned to **0.2.2**. This is preparation, not publication: npm latest and the Registry remain 0.2.1 until the owner approves the release.
+
+Scope: package description and keywords (AI agent workflows, Cursor, Claude Desktop, Claude Code, guardrails, reversible masking) and the current README inside the tarball. Tools, detectors, limits and file handling are unchanged from 0.2.1.
+
+Local evidence, fictional data only: see the test count recorded with this change; real Git fixtures are skipped by sandbox policy and remain a local coverage gap. README and documentation commands keep the 0.2.1 pin until npm 0.2.2 has been read back.
+
+Before publishing: stage on `release-0.2.2` in the standalone repository, require Node 22/24 CI with all Git fixtures, inspect the exact tarball, confirm npm 0.2.2 does not exist, then fast-forward `main` and create the release. Registry submission stays a separate approved step.
+
 ## 0.2.0 publication evidence — 2 December 2026
 
 - Immutable [GitHub release v0.2.0](https://github.com/PromptAudit-SaaS/mcp/releases/tag/v0.2.0), source `677db578cd36d2584404a466363e3ca1e9f5b3be`.
