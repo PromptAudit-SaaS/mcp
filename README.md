@@ -4,7 +4,9 @@
 
 **Mask personal data and secrets on your own machine before text reaches an AI model, and put the originals back afterwards.**
 
-An open-source MCP server and command-line tool. It runs locally over stdio, has zero runtime dependencies and opens no network connections.
+An MIT-licensed tool for **local PII detection, secret scanning and reversible data masking** in text and project files. Use the command-line tool independently or the MCP server over stdio. It has zero runtime dependencies and opens no network connections.
+
+For developers looking for **PII masking, secret scanning and local LLM-security guardrails for AI agent workflows**: connect the stdio MCP tools to Cursor, Claude Desktop or Claude Code, or use the CLI to mask text before sharing it. These are explicit tools, not automatic interception; client configuration and untested integration boundaries are documented below.
 
 `@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.1 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
@@ -108,6 +110,32 @@ A fourth path is opt-in: read-only file tools that mask one named project file (
 
 This is pattern matching, not language understanding. Details and gaps: [Recognised patterns and limits](#recognised-patterns-and-limits).
 
+## Local discovery vs. cloud-based DLP APIs
+
+Sensitive-data discovery can mean several different jobs. PromptAudit MCP checks supported patterns in explicitly selected text and local project files; it does not inventory an organisation's databases or replace a managed DLP system.
+
+| Approach | What it helps answer | Data-flow boundary to review |
+|---|---|---|
+| Metadata catalogue and data lineage | Which datasets exist, who owns them and how they move | Catalogue metadata, connectors and access permissions; content scanning depends on the implementation |
+| API-based content detection | Does supplied content contain supported sensitive information? | Content sent for inspection reaches the API operator; review deployment, retention and processing terms |
+| PromptAudit MCP / CLI | Which supported patterns occur in selected local text or files, and how can I mask them? | Detection runs locally without network calls; what the user or MCP client subsequently sends remains outside the tool's control |
+
+Use the **CLI before sharing** when originals must not reach a model. An MCP client may already have sent text to its model before calling a tool, and MCP restoration returns originals to that client. Local processing is not a guarantee against disclosure through other tools, memory dumps or a compromised device. Installation through `npx` may contact npm; a reviewed, preinstalled executable can run offline.
+
+### Coverage, not compliance claims
+
+| Data type | Built-in support | Important limit |
+|---|---|---|
+| IBAN, including Swiss and other country codes | Pattern plus mod-97 check | Not proof that an account exists or belongs to a person |
+| Payment cards | Pattern plus Luhn check | Does not identify every payment-data field |
+| US SSN and ABA routing numbers | SSN structural rules; routing checksum | No general national-identifier coverage |
+| Email and international phone numbers | Text patterns | Domestic phone formats and obfuscated values may be missed |
+| Names | Following English titles such as Mr, Ms or Dr | Not general name recognition in any language |
+| Secrets and credential URLs | Supported provider key formats, private keys, JWTs, Bearer values, password/secret/token assignments and credential-bearing database/broker URLs | New formats, encoded values and complex assignments may be missed |
+| Project-specific terms | Explicit custom terms per call | Terms must be supplied; they are not learned automatically |
+
+There are **no dedicated Swiss AHV or UID detectors** in this package. Swiss protection rules in the separate proprietary Guard must not be attributed to this MIT tool. JSON keys and numeric values remain unmasked. Detection or masking alone does not establish DSG, GDPR or other legal compliance, and the package creates no audit vault or sealed evidence records.
+
 ## What it does not do
 
 Only explicitly supplied text, JSON or explicitly named project files are processed. Installing this server does not automatically intercept prompts or other tools. Masking later cannot undo disclosure of originals already sent to a model.
@@ -136,6 +164,7 @@ Using or contributing to the open-source tools does not require a platform accou
 
 ## Contents
 
+- [Local discovery vs. cloud-based DLP APIs](#local-discovery-vs-cloud-based-dlp-apis)
 - [Setup: preview first, write explicitly](#setup-preview-first-write-explicitly)
 - [Claude Code and enterprise review](#claude-code-and-enterprise-review)
 - [Tools and data flow](#tools-and-data-flow)
