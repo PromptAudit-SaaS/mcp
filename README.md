@@ -8,7 +8,7 @@ An MIT-licensed tool for **local PII detection, secret scanning and reversible d
 
 For developers looking for **PII masking, secret scanning and local LLM-security guardrails for AI agent workflows**: connect the stdio MCP tools to Cursor, Claude Desktop or Claude Code, or use the CLI to mask text before sharing it. These are explicit tools, not automatic interception; client configuration and untested integration boundaries are documented below.
 
-`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.1 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
+`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.2 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
 [Choose a local workflow](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/WORKFLOWS.md) · [Open source and organisational requirements](#open-source-and-the-promptaudit-platform)
 
@@ -16,10 +16,10 @@ For developers looking for **PII masking, secret scanning and local LLM-security
 
 ![Terminal recording: a notes file with a fictional name, email address, phone number, IBAN, card number, database URL and API key is printed, then the mask command prints the same lines with numbered placeholders](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/demo.gif)
 
-The recording shows the output of the published 0.2.1 command; placeholder highlighting was added for readability. The same example as text:
+The recording shows the output of the published 0.2.1 command, which is byte-identical in 0.2.2; placeholder highlighting was added for readability. The same example as text:
 
 ```bash
-npx @promptaudit/mcp@0.2.1 mask notes.txt
+npx @promptaudit/mcp@0.2.2 mask notes.txt
 ```
 
 Before, `notes.txt`:
@@ -55,15 +55,15 @@ Requires Node.js 18 or later and the client. Choose **one** client below. `npx` 
 ### Cursor
 
 ```sh
-npx @promptaudit/mcp@0.2.1 init --client cursor
-npx @promptaudit/mcp@0.2.1 init --client cursor --write
+npx @promptaudit/mcp@0.2.2 init --client cursor
+npx @promptaudit/mcp@0.2.2 init --client cursor --write
 ```
 
 ### Claude Desktop
 
 ```sh
-npx @promptaudit/mcp@0.2.1 init --client claude
-npx @promptaudit/mcp@0.2.1 init --client claude --write
+npx @promptaudit/mcp@0.2.2 init --client claude
+npx @promptaudit/mcp@0.2.2 init --client claude --write
 ```
 
 **Run the first line, review the proposed configuration, then run the second only if you accept it.** Existing unrelated servers are preserved, existing configuration is backed up, and conflicting entries are refused. Restart the client if required, then check that PromptAudit's tools appear.
@@ -71,7 +71,7 @@ npx @promptaudit/mcp@0.2.1 init --client claude --write
 ### Claude Code
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.1
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.2
 claude mcp get promptaudit
 ```
 
@@ -88,8 +88,8 @@ See [client configuration and acceptance limits](docs/CLIENTS.md) for platform p
 **1. Check a file or a diff, nothing to install first**
 
 ```bash
-npx @promptaudit/mcp@0.2.1 scan notes.txt
-git diff --no-ext-diff | npx @promptaudit/mcp@0.2.1 scan
+npx @promptaudit/mcp@0.2.2 scan notes.txt
+git diff --no-ext-diff | npx @promptaudit/mcp@0.2.2 scan
 ```
 
 `scan` prints category counts only, never the matched values. Exit code 0 means no supported pattern was detected, 1 means matches, 2 means an input error.
@@ -101,7 +101,7 @@ Use the [Cursor / Claude Desktop / Claude Code setup above](#connect-cursor-clau
 Client profiles: `cursor`, `windsurf`, `claude` (Claude Desktop), `all`. For Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.1
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.2
 ```
 
 **3. Use the tools from your assistant**
@@ -195,8 +195,8 @@ Using or contributing to the open-source tools does not require a platform accou
 ## Setup: preview first, write explicitly
 
 ```bash
-npx @promptaudit/mcp@0.2.1 init
-npx @promptaudit/mcp@0.2.1 init --client cursor --write
+npx @promptaudit/mcp@0.2.2 init
+npx @promptaudit/mcp@0.2.2 init --client cursor --write
 ```
 
 Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an explicit selection, only existing configuration directories are considered; this does not check whether the application is installed or running. Explicit client selection may create its directory. Configuration is never changed without `--write`. Existing files receive a private backup alongside the original; unrelated servers are preserved. Conflicting PromptAudit entries, invalid JSON and symbolic links are rejected, not overwritten. When configuring multiple clients, earlier changes may remain if a later client has a conflict.
@@ -218,7 +218,7 @@ Alternatively, configure a stdio MCP client manually:
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.1"]
+      "args": ["-y", "@promptaudit/mcp@0.2.2"]
     }
   }
 }
@@ -231,7 +231,7 @@ Alternatively, configure a stdio MCP client manually:
 Claude Code uses manual stdio configuration; `init --client claude` targets Claude Desktop, not Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.1
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.2
 ```
 
 Review project configuration and client permissions before use. This command is documented against vendor guidance, not an end-to-end client certification. Installing a server does not prevent original text reaching a model through other tools.
@@ -289,7 +289,7 @@ id,dsn,note                                          id,dsn,note
 **Project directory.** Files are read only below the one directory named with `--root <directory>`. The filesystem root and the user's home directory are refused; a `--root` that is missing or too broad stops the server at start instead of starting without file tools.
 
 ```json
-{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.1", "--root", "/absolute/path/to/project"] } } }
+{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.2", "--root", "/absolute/path/to/project"] } } }
 ```
 
 With a reviewed local copy, use `"command": "node"` and `"args": ["/absolute/path/to/dist/cli.js", "--root", "/absolute/path/to/project"]` instead.
@@ -358,7 +358,7 @@ These rules are pattern matching, not language understanding. New key formats, n
 
 ## Release status
 
-This document describes **0.2.1**, published on npm on 4 December 2026 and verified by downloading its artifact. It clarifies tool selection, response fields, limits and error cases; the detector engine and tool behaviour are unchanged from 0.2.0. The official MCP Registry accepted **0.2.1** on 4 December 2026; its API returned status `active` and `isLatest: true` after the separate publication workflow completed successfully. The immutable npm archive still contains the README that shipped with the release; this GitHub README is updated separately. Release and narrowly scoped client observations are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
+This document describes **0.2.2**, published on npm on 15 December 2026 and verified by downloading its artifact. It updates the package description, keywords and the version pinned by `init --client`; the detector engine and tool behaviour are unchanged from 0.2.1. The official MCP Registry accepted **0.2.2** on 15 December 2026; its API returned status `active` and `isLatest: true` after the separate publication workflow completed successfully. The immutable npm archive still contains the README that shipped with the release; this GitHub README is updated separately. Release and narrowly scoped client observations are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md). Registry inclusion is not certification or client approval.
 
 ## Development and testing
 

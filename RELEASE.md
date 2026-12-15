@@ -1,16 +1,18 @@
 # Consolidated release checklist
 
-MCP **0.2.1** is published on GitHub and npm. The downloaded npm artifact was verified on 4 December 2026; the detector engine is unchanged. The separate Registry submission succeeded on 4 December 2026; API read-back confirmed 0.2.1 as active and latest.
+MCP **0.2.2** is published on GitHub and npm. The downloaded npm artifact was verified on 15 December 2026; the detector engine is unchanged. The separate Registry submission succeeded on 15 December 2026; API read-back confirmed 0.2.2 as active and latest.
 
-## 0.2.2 candidate preparation — 15 December 2026
+## 0.2.2 publication evidence — 15 December 2026
 
-Package, CLI/stdio version, setup target and registry descriptor are aligned to **0.2.2**. This is preparation, not publication: npm latest and the Registry remain 0.2.1 until the owner approves the release.
+Owner approval for npm and the Registry: 15 December 2026. Scope: package description and keywords, the version reported by the server and the version pinned by `init --client`, plus the current README inside the tarball. Tools, detectors, limits and runtime dependencies are unchanged from 0.2.1.
 
-Scope: package description and keywords (AI agent workflows, Cursor, Claude Desktop, Claude Code, guardrails, reversible masking) and the current README inside the tarball. Tools, detectors, limits and file handling are unchanged from 0.2.1.
-
-Local evidence, fictional data only: see the test count recorded with this change; real Git fixtures are skipped by sandbox policy and remain a local coverage gap. README and documentation commands keep the 0.2.1 pin until npm 0.2.2 has been read back.
-
-Before publishing: stage on `release-0.2.2` in the standalone repository, require Node 22/24 CI with all Git fixtures, inspect the exact tarball, confirm npm 0.2.2 does not exist, then fast-forward `main` and create the release. Registry submission stays a separate approved step.
+- Immutable [GitHub release v0.2.2](https://github.com/PromptAudit-SaaS/mcp/releases/tag/v0.2.2), source `df8cf9e4d8bf4e35ca66886c4013d02902380a21`. The candidate was staged on `release-0.2.2` (`fb33532`) and squash-merged with an identical tree; `main` was not fast-forwarded.
+- Standalone CI completed successfully on Node 22 and 24 for the staged commit and for the release commit ([run 49446725986](https://github.com/PromptAudit-SaaS/mcp/actions/runs/49446725986)), with `REQUIRE_GIT_FIXTURES=1`. The logs were not read line by line, so no per-job test count is recorded here. Isolated local preparation: strict types passed, 187 passed, 14 sandbox Git-fixture skips, zero failed; dependency audit clean.
+- [npm publication workflow 49446958434](https://github.com/PromptAudit-SaaS/mcp/actions/runs/49446958434) completed successfully using GitHub OIDC. npm latest is 0.2.2; its manifest carries `mcpName: io.github.PromptAudit-SaaS/mcp` and no runtime dependencies. npm exposes a provenance attestation; this check does not claim an independently verified SLSA level.
+- Downloaded npm tarball: eight allowlisted files, SHA-1 `6344467d60bb47f2c627fedf12fa6e350fb405d7` as listed by npm, SHA-256 `1e1798303f1faecba330e4c535e9823daca50803ec14759d5400521e3797bb6b`. Its `dist/cli.js` is byte-identical to the locally tested build.
+- Actual published artifact through `npx -y @promptaudit/mcp@0.2.2`, fictional data, Linux: `--version` returned 0.2.2; the README `mask` example produced output byte-identical to 0.2.1 with the source file unchanged; `init --client cursor` previewed without changes.
+- [Separate Registry workflow 49447843948](https://github.com/PromptAudit-SaaS/mcp/actions/runs/49447843948) completed with GitHub OIDC and the Sigstore-verified pinned publisher v1.8.1 after the exact npm version and ownership marker were checked. The [official Registry API](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) returned version 0.2.2, status `active`, `isLatest: true`, published at `2026-12-15T02:34:25.128376Z`. Inclusion is not certification or approval for regulated workloads.
+- Not performed: Windows or macOS checks, any installed AI client with this version (including Claude Code), the full stdio tool round trip against the downloaded artifact, a Shield republish. Directory listings other than the Registry were not re-read.
 
 ## 0.2.0 publication evidence — 2 December 2026
 

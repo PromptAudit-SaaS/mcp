@@ -7,7 +7,7 @@ PromptAudit MCP is an independent MIT tool, not a hosted masking service. This g
 Use a trusted terminal outside the agent's tools:
 
 ```sh
-npx @promptaudit/mcp@0.2.1 mask fictional-notes.txt
+npx @promptaudit/mcp@0.2.2 mask fictional-notes.txt
 ```
 
 Review the output locally, then share only that reviewed output. The command does not modify the input. Do not redirect output over the input file. `npx` may contact npm during installation; a reviewed, preinstalled executable can run without package downloads. Undetected values remain readable. CLI masking has no persistent restoration session.
@@ -17,8 +17,8 @@ Review the output locally, then share only that reviewed output. The command doe
 Preview first; nothing is written by these commands:
 
 ```sh
-npx @promptaudit/mcp@0.2.1 init --client cursor
-npx @promptaudit/mcp@0.2.1 init --client claude
+npx @promptaudit/mcp@0.2.2 init --client cursor
+npx @promptaudit/mcp@0.2.2 init --client claude
 ```
 
 After reviewing the preview, run the selected command with `--write`. The installer backs up existing configuration and preserves unrelated servers; conflicts are refused rather than overwritten. Restart the client if required and check its tool list using fictional inputs. See [client paths and acceptance gaps](CLIENTS.md).
@@ -28,7 +28,7 @@ An MCP client may already have sent the original input to its model before it ca
 ## 3. Claude Code: explicit local stdio configuration
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.1
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.2
 ```
 
 Inspect the resulting project configuration and obtain required workspace approval. This is documented syntax, not a tested installation of every Claude Code version. Native reads, shell commands and other tools remain separate access paths. The `claude` installer profile above targets Claude Desktop, not Claude Code.
