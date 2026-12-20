@@ -1,5 +1,9 @@
 # PromptAudit MCP
 
+[![GitHub stars](https://img.shields.io/github/stars/PromptAudit-SaaS/mcp?style=flat&label=GitHub%20stars)](https://github.com/PromptAudit-SaaS/mcp)
+
+[See the before/after](#see-it-work) · [Connect your client](#connect-cursor-claude-desktop-or-claude-code) · [Report a fictional counterexample](https://github.com/PromptAudit-SaaS/mcp/issues)
+
 ![PromptAudit MCP – local masking for MCP clients and the CLI](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/banner.png)
 
 **Mask personal data and secrets on your own machine before text reaches an AI model, and put the originals back afterwards.**
@@ -377,3 +381,9 @@ Project: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Vulnerability reporting: [SECURITY.md](SECURITY.md) · Distribution prerequisites: [Distribution review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/DISTRIBUTION.md)
 
 Directory listings: [Glama](https://glama.ai/mcp/servers/PromptAudit-SaaS/mcp) · [mcpservers.org](https://mcpservers.org/servers/promptaudit-saas/mcp). Directory ratings are third-party observations, not certification or proof of complete protection.
+
+## Support and feedback
+
+If PromptAudit MCP is useful to you, consider [starring the repository](https://github.com/PromptAudit-SaaS/mcp) as a bookmark or a sign of support. No star is required to use the MIT-licensed tool.
+
+Reproducible examples and honest feedback are welcome: [open an issue](https://github.com/PromptAudit-SaaS/mcp/issues) with fictional inputs, the version used, expected behaviour and actual output. Do not include real secrets or personal data. A download is a package retrieval, not evidence of a unique user or a successful run.
