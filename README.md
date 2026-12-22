@@ -10,6 +10,10 @@
 
 An MIT-licensed tool for **local PII detection, secret scanning and reversible data masking** in text and project files. Use the command-line tool independently or the MCP server over stdio. It has zero runtime dependencies and opens no network connections.
 
+![Terminal recording: a notes file with a fictional name, email address, phone number, IBAN, card number, database URL and API key is printed, then the mask command prints the same lines with numbered placeholders](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/demo.gif)
+
+*Recorded from a real run of the published 0.2.2 `mask` command on the fictional file below (`scripts/render-demo.py`); placeholder highlighting was added for readability. The same text is printed in [See it work](#see-it-work).*
+
 For developers looking for **PII masking, secret scanning and local LLM-security guardrails for AI agent workflows**: connect the stdio MCP tools to Cursor, Claude Desktop or Claude Code, or use the CLI to mask text before sharing it. These are explicit tools, not automatic interception; client configuration and untested integration boundaries are documented below.
 
 `@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.2 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
@@ -18,9 +22,7 @@ For developers looking for **PII masking, secret scanning and local LLM-security
 
 ## See it work
 
-![Terminal recording: a notes file with a fictional name, email address, phone number, IBAN, card number, database URL and API key is printed, then the mask command prints the same lines with numbered placeholders](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/demo.gif)
-
-The recording shows the output of the published 0.2.1 command, which is byte-identical in 0.2.2; placeholder highlighting was added for readability. The same example as text:
+The same example as text:
 
 ```bash
 npx @promptaudit/mcp@0.2.2 mask notes.txt
