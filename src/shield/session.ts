@@ -1,4 +1,4 @@
-import { DEFAULT_DETECTORS, normalize, type Category, type Detector } from './engine';
+import { DEFAULT_DETECTORS, normalize, replaceDetector, type Category, type Detector } from './engine';
 import { CustomTermMatcher, type CustomTermsOptions } from './custom-terms';
 import { RestoreParser, createUnshieldStream, type UnshieldStreamOptions } from './stream';
 export interface ShieldOptions extends CustomTermsOptions { detectors?: readonly Detector[]; customTerms?: readonly string[] }
@@ -27,7 +27,7 @@ export function createMaskSession(reservedTexts: readonly string[], options: Shi
       if (masked.length > 1_048_576) throw new RangeError('Text limit exceeded.');
       // Built-in detectors have priority; custom terms never split known secrets or rewrite tokens.
       for (const d of options.detectors ?? DEFAULT_DETECTORS) {
-        masked = masked.replace(new RegExp(d.pattern.source, d.pattern.flags), value => d.validate && !d.validate(value) ? value : token(value, d.category));
+        masked = replaceDetector(masked, d, value => token(value, d.category));
       }
       masked = masked.split(/(\[[A-Z_]+_\d+\])/g).map(segment => {
         if (/^\[[A-Z_]+_\d+\]$/.test(segment)) return segment;

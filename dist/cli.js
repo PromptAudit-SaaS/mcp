@@ -62,6 +62,8 @@ function isValidAbaRouting(raw) {
 var DEFAULT_DETECTORS = [
   { category: "PRIVATE_KEY", pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g },
   { category: "DATABASE_URL", pattern: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps):\/\/[^\s"'<>/@]+:[^\s"'<>/@]+@[^\s"'<>]+/gi },
+  { category: "SECRET", pattern: /(?<=\b(?:[A-Z][A-Z0-9_]*_)?(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY)(?:_[A-Z0-9_]+)?[ \t]*=[ \t]*")(?:[^"\\\n]|\\.)*\n(?:[^"\\]|\\[\s\S]){0,16384}(?=")/gim },
+  { category: "SECRET", pattern: /(?<=\b(?:[A-Z][A-Z0-9_]*_)?(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY)(?:_[A-Z0-9_]+)?[ \t]*=[ \t]*')[^'\n]*\n[^']{0,16384}(?=')/gim },
   { category: "SECRET", pattern: /(?<=\b(?:[A-Z][A-Z0-9_]*_)?(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY)(?:_[A-Z0-9_]+)?[ \t]*=[ \t]*["']?)[^\s"'#]+/gim, validate: (value) => !/^(?:\$\{[^}]+\}|\$[A-Z_][A-Z0-9_]*|\[[A-Z_]+_\d+\])$/i.test(value) },
   { category: "SECRET", pattern: /(?<=\bBearer[ \t]+)[A-Za-z0-9._~+\/-]{8,}={0,2}/gi },
   { category: "API_KEY", pattern: /\bsk-(?:proj-|ant-(?:api\d{2}-)?)?[A-Za-z0-9_-]{20,}/g },
@@ -69,7 +71,7 @@ var DEFAULT_DETECTORS = [
   { category: "API_KEY", pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/g },
   { category: "API_KEY", pattern: /\bxox[abposr]-[A-Za-z0-9-]{10,}/g },
   { category: "API_KEY", pattern: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}/g },
-  { category: "EMAIL", pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
+  { category: "EMAIL", pattern: /(?<![\p{L}\p{M}\p{N}._%+-])[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.[\p{L}\p{M}]{2,}(?![\p{L}\p{M}\p{N}_-])/gu },
   { category: "IBAN", pattern: /\b[A-Z]{2}[ \t-]*\d{2}(?:[ \t-]*[0-9A-Z]){11,30}\b/g, validate: isValidIban },
   { category: "CREDIT_CARD", pattern: /(?<![\d-])\d(?:[ \t-]?\d){12,18}(?![\d-])/g, validate: isCardNumber },
   { category: "US_SSN", pattern: /(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g, validate: isValidSsn },
@@ -77,6 +79,33 @@ var DEFAULT_DETECTORS = [
   { category: "PHONE", pattern: /(?<![\w+])\+\d{1,3}(?:[ \t.-]?\(?\d{1,4}\)?){2,5}\d(?!\d)/g },
   { category: "NAME", pattern: /(?<=\b(?:Mr|Mrs|Ms|Dr|Prof)\.?[ \t]+|\bMiss[ \t]+)[A-Z][a-z'-]+(?:[ \t]+[A-Z][a-z'-]+)?/g }
 ];
+function replaceDetector(text, detector, replace) {
+  if (detector !== DEFAULT_DETECTORS.find((d) => d.category === "CREDIT_CARD")) {
+    return text.replace(new RegExp(detector.pattern.source, detector.pattern.flags), (value) => detector.validate && !detector.validate(value) ? value : replace(value));
+  }
+  let out = "", cursor = 0;
+  for (const start of text.matchAll(/(?<![\d-])(?=\d)/g)) {
+    if (start.index < cursor)
+      continue;
+    let end = start.index;
+    const candidates = [];
+    for (let digits = 0;digits < 19; digits++) {
+      if (digits > 0 && /[ \t-]/.test(text[end] ?? ""))
+        end++;
+      if (!/\d/.test(text[end] ?? ""))
+        break;
+      end++;
+      if (digits >= 12 && !/[\d-]/.test(text[end] ?? ""))
+        candidates.push(text.slice(start.index, end));
+    }
+    const card = candidates.reverse().find(isCardNumber);
+    if (card === undefined)
+      continue;
+    out += text.slice(cursor, start.index) + replace(card);
+    cursor = start.index + card.length;
+  }
+  return out + text.slice(cursor);
+}
 function normalize(text) {
   return text.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248));
 }
@@ -85,16 +114,20 @@ function shield(text, detectors = DEFAULT_DETECTORS) {
   const map = new Map;
   const reverse = new Map;
   const counts = {};
+  const reserved = new Set(masked.match(/\[[A-Z_]+_\d+\]/g) ?? []);
+  const counters = {};
   for (const d of detectors) {
-    masked = masked.replace(new RegExp(d.pattern.source, d.pattern.flags), (m) => {
-      if (d.validate && !d.validate(m))
-        return m;
+    masked = replaceDetector(masked, d, (m) => {
       const known = reverse.get(m);
       if (known)
         return known;
-      const n = (counts[d.category] ?? 0) + 1;
-      counts[d.category] = n;
-      const ph = `[${d.category}_${n}]`;
+      let n = counters[d.category] ?? 0;
+      let ph;
+      do {
+        ph = `[${d.category}_${++n}]`;
+      } while (reserved.has(ph));
+      counters[d.category] = n;
+      counts[d.category] = (counts[d.category] ?? 0) + 1;
       map.set(ph, m);
       reverse.set(m, ph);
       return ph;
@@ -403,7 +436,7 @@ function createMaskSession(reservedTexts, options = {}) {
       if (masked.length > 1048576)
         throw new RangeError("Text limit exceeded.");
       for (const d of options.detectors ?? DEFAULT_DETECTORS) {
-        masked = masked.replace(new RegExp(d.pattern.source, d.pattern.flags), (value) => d.validate && !d.validate(value) ? value : token(value, d.category));
+        masked = replaceDetector(masked, d, (value) => token(value, d.category));
       }
       masked = masked.split(/(\[[A-Z_]+_\d+\])/g).map((segment) => {
         if (/^\[[A-Z_]+_\d+\]$/.test(segment))
@@ -786,7 +819,7 @@ function maskFileText(text, extension, terms) {
 }
 
 // src/server.ts
-var VERSION = "0.2.2";
+var VERSION = "0.2.3";
 var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, restored: 2000000, storedCharacters: 8000000 };
 var MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16384;
 
@@ -1009,7 +1042,7 @@ import { lstatSync as lstatSync2, existsSync, readFileSync, mkdirSync, writeFile
 import { dirname, join as join2, resolve as resolve2, parse as parse2 } from "node:path";
 import { randomUUID } from "node:crypto";
 var CLIENTS = ["claude", "cursor", "windsurf"];
-var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.2"] };
+var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.3"] };
 var MAX_CONFIG_BYTES = 1e6;
 function configPath(client, env) {
   if (client === "cursor")
