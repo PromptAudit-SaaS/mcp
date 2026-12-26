@@ -1,5 +1,16 @@
 # Consolidated release checklist
 
+## 0.2.3 publication evidence — 26 December 2026
+
+Owner-approved correction release: existing placeholders are reserved, Unicode email addresses are masked completely, and valid card numbers beside separated list numbers are detected. No new detector categories or runtime dependencies.
+
+- GitHub release v0.2.3, source `bd023aad62ccf6974a43ed0a2267e9f1e6aaa167`, is tree-identical to the candidate from PR #27. All eight candidate checks passed.
+- Standalone CI passed on Node 22 and 24. Node 22 job log: 204 passed, zero failed, including all fourteen real Git/hook fixtures.
+- npm trusted publication run `52020158468` succeeded. Exact version 0.2.3 and `mcpName` were read back. Downloaded archive SHA-1 `cfd50c1b3316a5b83087eb12ca5c4ee16b6e93ae` and SHA-512 match npm; `dist/cli.js` is byte-identical to the tested candidate. The downloaded Node executable reported 0.2.3 and masked a Unicode email and a card beside separated numbers. npm's published provenance refers to the release source above; this is not an independent SLSA certification.
+- Registry run `52020483482` succeeded after the first attempt stopped because npm still returned 404. Official API read-back: 0.2.3 active/latest, published `2026-12-26T22:49:25.404596Z`.
+- GitHub release pages viewed on desktop 1280×1800 and mobile 375×677. No actual installed AI-editor session, Windows/macOS runtime or independent security certification was tested. The npm README is immutable; the GitHub README now points to 0.2.3, retaining the historical 0.2.2 terminal recording label.
+
+
 MCP **0.2.2** is published on GitHub and npm. The downloaded npm artifact was verified on 15 December 2026; the detector engine is unchanged. The separate Registry submission succeeded on 15 December 2026; API read-back confirmed 0.2.2 as active and latest.
 
 ## 0.2.2 publication evidence — 15 December 2026
