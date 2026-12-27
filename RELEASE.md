@@ -1,12 +1,16 @@
 # Consolidated release checklist
 
-## 0.2.4 release candidate — 27 December 2026
+## 0.2.4 publication evidence — 27 December 2026
 
-Owner approval in chat, 27 December 2026: publish the prepared corrections as well. Setup distinguishes invalid JSON, an invalid configuration shape and a conflicting existing entry. Scan output says "No known pattern found", not that an input is clean; JSON fields and exit codes remain unchanged. No regional detectors or runtime dependencies were added; the vendored Shield source is that of 0.2.3 and Shield itself is not republished. Manifest, runtime, installer pin and Registry descriptor name 0.2.4.
+Owner approval in chat, 27 December 2026: publish the prepared corrections as well. Setup distinguishes invalid JSON, an invalid configuration shape and a conflicting existing entry. Scan output says "No known pattern found", not that an input is clean; JSON fields and exit codes are unchanged. No regional detectors or runtime dependencies were added; the vendored Shield source is that of 0.2.3 and Shield itself was not republished.
 
-The local README recording has been regenerated from the actual published 0.2.3 mask command on its fictional example. The renderer accepted its output as identical to the printed example and verified that notes.txt was unchanged. The saved GIF was decoded separately: 1000×758, 29 frames, 20.80 seconds (the renderer assembled 32 frames before GIF optimisation). This is a CLI recording, not an installed AI-client demonstration. The recording enters the public repository with this release tree.
-
-Local candidate acceptance checks are recorded separately below; real editor installations, Windows/macOS runtime and external CI remain separate and untested here.
+- The candidate was staged on `release-0.2.4` (`fd46d0039bc96e11465095fe8395a7f373a425de`, PR #28) and squash-merged with an identical tree; GitHub release v0.2.4, source `4e8f665268051b4e11762699a1708b09402717b1`. All eight candidate checks passed (two CI runs on Node 22 and 24, CodeQL).
+- Standalone CI job log, Node 22: 206 passed, zero failed, zero skipped, including all fourteen real Git/hook fixtures; dependency audit clean; release policy verified eight files.
+- npm trusted publication run `52042608262` succeeded. Exact version 0.2.4 and `mcpName` were read back and `latest` is 0.2.4. Downloaded archive: eight allowlisted files, SHA-1 `ddfc1f927ed00b249cac40349ea4e93630c85e0a` and SHA-512 match npm, SHA-256 `cd82edbe8f9309e0b19c94c9c26f3f152d14269a7bbf374ce5499265c3100853`; `dist/cli.js` is byte-identical to the locally tested build. npm lists a provenance attestation; this is not an independent SLSA certification.
+- Fresh installation of `@promptaudit/mcp@0.2.4`, fictional data, Linux: `--version` returned 0.2.4; `scan` on text without a pattern returned `{"clean":true,"counts":{}}`, exit 0 and the notice "No known pattern found; this is not proof that the input is free of secrets."; `init --client cursor` on a broken configuration file stopped with "Invalid JSON configuration; no changes." and exit 2; `mask` handled a Unicode email and a card beside separated numbers; the stdio process reported 0.2.4, listed six tools, kept an existing placeholder apart from a new one and restored the original; `scan_text` answered "No known pattern found".
+- Registry: the first run `52042843436` stopped because the workflow still named 0.2.3 and its source commit. The workflow now names 0.2.4 and release source `4e8f6652` (`0382b303`), and run `52042997649` succeeded. Official API read-back: 0.2.4 active and latest, published `2026-12-27T02:14:55.868949Z`. Inclusion is not certification or client approval.
+- The README recording was regenerated from the published 0.2.3 `mask` command on its fictional example; the renderer accepted the output as identical to the printed example and the saved GIF was decoded separately (1000×758, 29 frames, 20.80 seconds). It is a CLI recording, not an installed AI-client demonstration.
+- Not performed: any installed AI-editor session, Windows or macOS runtime, an independent security certification.
 
 ## 0.2.3 publication evidence — 26 December 2026
 
