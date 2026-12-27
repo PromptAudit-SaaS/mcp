@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { shield } from "./shield/index";
 import { clearSessions, configureFiles, handle, MAX_RPC_CHARACTERS, VERSION } from "./server";
-import { CLIENTS, setupClient, type Client } from "./setup";
+import { CLIENTS, setupClient, SetupError, type Client } from "./setup";
 import { readText, scanPath, scanStaged } from "./scan";
 import { installHook } from "./hook";
 
@@ -22,6 +22,8 @@ Usage:
   promptaudit-mcp --version | --help
 
 Scan exit codes: 0 no supported match, 1 matches, 2 incomplete/error.
+clean: true means no known pattern matched, not that the input is free of secrets.
+JSON stays on stdout; the pattern-only summary is written to stderr.
 Directories skip .git and node_modules; binary files and symlinks fail closed.
 Hooks use this local installation, never npx at commit time. Existing hooks are preserved.
 Only explicitly supplied content is processed; no automatic interception.
@@ -52,6 +54,10 @@ function serve(): void {
   });
   process.stdin.on("end", () => { if (!discarding) dispatch(pending); clearSessions(); });
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => { clearSessions(); process.exit(0); });
+}
+
+function scanNotice(clean: boolean): void {
+  console.error(clean ? "No known pattern found; this is not proof that the input is free of secrets." : "Known patterns found; review the category counts.");
 }
 
 function main(): void {
@@ -97,13 +103,14 @@ function main(): void {
     if (command === "scan" && path !== undefined) {
       const report = path === "--staged" ? scanStaged(process.cwd()) : scanPath(path);
       console.log(JSON.stringify(report));
+      scanNotice(report.clean);
       process.exitCode = report.clean ? 0 : 1;
       return;
     }
     const result = shield(readText(path).text);
     try {
       if (command === "mask") process.stdout.write(result.masked);
-      else { console.log(JSON.stringify({ clean: result.map.size === 0, counts: result.counts })); process.exitCode = result.map.size === 0 ? 0 : 1; }
+      else { console.log(JSON.stringify({ clean: result.map.size === 0, counts: result.counts })); scanNotice(result.map.size === 0); process.exitCode = result.map.size === 0 ? 0 : 1; }
     } finally { result.map.clear(); }
     return;
   }
@@ -122,4 +129,4 @@ function main(): void {
   }
   throw new Error("Unknown command.");
 }
-try { main(); } catch { console.error("Invocation or local processing failed; no input contents disclosed. Help: --help"); process.exitCode = 2; }
+try { main(); } catch (error) { console.error(error instanceof SetupError ? error.message : "Invocation or local processing failed; no input contents disclosed. Help: --help"); process.exitCode = 2; }

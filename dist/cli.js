@@ -819,7 +819,7 @@ function maskFileText(text, extension, terms) {
 }
 
 // src/server.ts
-var VERSION = "0.2.3";
+var VERSION = "0.2.4";
 var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, restored: 2000000, storedCharacters: 8000000 };
 var MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16384;
 
@@ -878,7 +878,7 @@ var summary = (counts) => Object.entries(counts).map(([key, count]) => `${key}: 
 var termsSchema = { type: "array", maxItems: TERM_LIMITS.count, items: { type: "string", minLength: 1, maxLength: TERM_LIMITS.length }, description: "Optional extra literal terms for this call only, e.g. project code names or client names. They are added to the built-in detectors, never used instead of them; omit the field to use the built-in detectors alone. Up to 1000 terms of 1–256 UTF-16 code units each, matched as whole words, case-insensitively; no regular expressions. Matches are reported under the category TERM (placeholders [TERM_n] when masking); built-in detections take priority. The term list is not kept after the call." };
 var sessionNote = "The session_id is 32 hexadecimal characters, valid only in this local server process and expires at most 60 minutes after creation; it ends earlier when the process exits or when memory limits (500 sessions, 8,000,000 stored characters) evict the oldest session. Keep it unchanged to restore the placeholders.";
 var maskResult = "Returns one JSON object, identical in the text content and in structuredContent: `masked` (the input with every detected value replaced by a placeholder of the form [CATEGORY_n], e.g. [EMAIL_1] or [IBAN_1]; the same value receives the same placeholder within one call), `session_id` and `counts` (distinct masked values per category). The placeholder-to-original mapping is never returned.";
-var scanResult = "Returns the text `Detected: CATEGORY: n, …` (or `Detected: none`) and structuredContent with `counts` (distinct detected values per category) and `clean` (true when nothing was detected). No placeholders, no session_id and no stored mapping, so there is nothing to restore.";
+var scanResult = "Returns the text `Detected: CATEGORY: n, …` (or `No known pattern found`) and structuredContent with `counts` (distinct detected values per category) and `clean` (true when nothing was detected). No placeholders, no session_id and no stored mapping, so there is nothing to restore.";
 var patternNote = "Detection is pattern-based (e-mail addresses, phone numbers, IBANs, card numbers, names after a title, database URLs, API keys, private keys and similar secrets): values that match no pattern stay unmasked, and this tool does not intercept anything automatically.";
 var pathSchema = { type: "string", minLength: 1, maxLength: FILE_LIMITS.path, description: "File path relative to the project directory the server was started with (--root), e.g. `data/customers.csv`. Paths outside it, symbolic links, directories, non-UTF-8 files and files above 1 MB are refused with an error; nothing is listed or written." };
 var TOOLS = [
@@ -890,7 +890,7 @@ var TOOLS = [
   },
   {
     name: "scan_text",
-    description: `Checks free-form text for sensitive values and reports only how many were found per category, never the values themselves. Use it to decide whether text needs masking or to verify that text is clean before sharing it; use mask_text when you need the masked text back, scan_json for serialized JSON and scan_file (when offered) for a project file. ${scanResult} ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the text is free of secrets.`,
+    description: `Checks free-form text for sensitive values and reports only how many were found per category, never the values themselves. Use it to decide whether text needs masking or to check for known patterns before sharing it; use mask_text when you need the masked text back, scan_json for serialized JSON and scan_file (when offered) for a project file. ${scanResult} ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the text is free of secrets.`,
     inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to scan, at most 1,000,000 characters. The response contains categories and counts, not matched values." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
     annotations: { title: "Scan text", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
@@ -984,7 +984,7 @@ function callTool(name, input) {
       result = maskInput(source, field === "json", terms);
     if (mode === "scan") {
       result.map.clear();
-      return { content: [{ type: "text", text: `Detected: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: Object.keys(result.counts).length === 0, ...details } };
+      return { content: [{ type: "text", text: Object.keys(result.counts).length === 0 ? "No known pattern found" : `Detected: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: Object.keys(result.counts).length === 0, ...details } };
     }
     if (result.masked.length > LIMITS.text) {
       result.map.clear();
@@ -1041,8 +1041,20 @@ function handle(input) {
 import { lstatSync as lstatSync2, existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
 import { dirname, join as join2, resolve as resolve2, parse as parse2 } from "node:path";
 import { randomUUID } from "node:crypto";
+
+class SetupError extends Error {
+  kind;
+  constructor(kind) {
+    super({
+      "invalid-json": "Invalid JSON configuration; no changes.",
+      "invalid-shape": "Configuration and mcpServers must be JSON objects; no changes.",
+      conflict: "Conflicting PromptAudit entry exists; nothing overwritten."
+    }[kind]);
+    this.kind = kind;
+  }
+}
 var CLIENTS = ["claude", "cursor", "windsurf"];
-var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.3"] };
+var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.4"] };
 var MAX_CONFIG_BYTES = 1e6;
 function configPath(client, env) {
   if (client === "cursor")
@@ -1066,19 +1078,19 @@ function mergeConfig(source) {
   try {
     config = JSON.parse(source);
   } catch {
-    throw new Error("Invalid JSON configuration; no changes.");
+    throw new SetupError("invalid-json");
   }
   if (!object2(config))
-    throw new Error("Configuration must be a JSON object.");
+    throw new SetupError("invalid-shape");
   const servers = config["mcpServers"] ?? {};
   if (!object2(servers))
-    throw new Error("mcpServers must be a JSON object.");
+    throw new SetupError("invalid-shape");
   const existing = servers["promptaudit"];
   if (existing !== undefined) {
     if (object2(existing) && existing["command"] === SERVER_CONFIG.command && JSON.stringify(existing["args"]) === JSON.stringify(SERVER_CONFIG.args) && Object.keys(existing).every((key) => key === "command" || key === "args")) {
       return { content: source, unchanged: true };
     }
-    throw new Error("Conflicting PromptAudit entry exists; nothing overwritten.");
+    throw new SetupError("conflict");
   }
   return { content: JSON.stringify({ ...config, mcpServers: { ...servers, promptaudit: SERVER_CONFIG } }, null, 2) + `
 `, unchanged: false };
@@ -1405,6 +1417,8 @@ Usage:
   promptaudit-mcp --version | --help
 
 Scan exit codes: 0 no supported match, 1 matches, 2 incomplete/error.
+clean: true means no known pattern matched, not that the input is free of secrets.
+JSON stays on stdout; the pattern-only summary is written to stderr.
 Directories skip .git and node_modules; binary files and symlinks fail closed.
 Hooks use this local installation, never npx at commit time. Existing hooks are preserved.
 Only explicitly supplied content is processed; no automatic interception.
@@ -1457,6 +1471,9 @@ function serve() {
       clearSessions();
       process.exit(0);
     });
+}
+function scanNotice(clean) {
+  console.error(clean ? "No known pattern found; this is not proof that the input is free of secrets." : "Known patterns found; review the category counts.");
 }
 function main() {
   const [command, ...args] = process.argv.slice(2);
@@ -1515,6 +1532,7 @@ function main() {
     if (command === "scan" && path !== undefined) {
       const report = path === "--staged" ? scanStaged(process.cwd()) : scanPath(path);
       console.log(JSON.stringify(report));
+      scanNotice(report.clean);
       process.exitCode = report.clean ? 0 : 1;
       return;
     }
@@ -1524,6 +1542,7 @@ function main() {
         process.stdout.write(result.masked);
       else {
         console.log(JSON.stringify({ clean: result.map.size === 0, counts: result.counts }));
+        scanNotice(result.map.size === 0);
         process.exitCode = result.map.size === 0 ? 0 : 1;
       }
     } finally {
@@ -1550,7 +1569,7 @@ function main() {
 }
 try {
   main();
-} catch {
-  console.error("Invocation or local processing failed; no input contents disclosed. Help: --help");
+} catch (error) {
+  console.error(error instanceof SetupError ? error.message : "Invocation or local processing failed; no input contents disclosed. Help: --help");
   process.exitCode = 2;
 }

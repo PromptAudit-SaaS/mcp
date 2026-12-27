@@ -1,5 +1,13 @@
 # Consolidated release checklist
 
+## 0.2.4 release candidate — 27 December 2026
+
+Owner approval in chat, 27 December 2026: publish the prepared corrections as well. Setup distinguishes invalid JSON, an invalid configuration shape and a conflicting existing entry. Scan output says "No known pattern found", not that an input is clean; JSON fields and exit codes remain unchanged. No regional detectors or runtime dependencies were added; the vendored Shield source is that of 0.2.3 and Shield itself is not republished. Manifest, runtime, installer pin and Registry descriptor name 0.2.4.
+
+The local README recording has been regenerated from the actual published 0.2.3 mask command on its fictional example. The renderer accepted its output as identical to the printed example and verified that notes.txt was unchanged. The saved GIF was decoded separately: 1000×758, 29 frames, 20.80 seconds (the renderer assembled 32 frames before GIF optimisation). This is a CLI recording, not an installed AI-client demonstration. The recording enters the public repository with this release tree.
+
+Local candidate acceptance checks are recorded separately below; real editor installations, Windows/macOS runtime and external CI remain separate and untested here.
+
 ## 0.2.3 publication evidence — 26 December 2026
 
 Owner-approved correction release: existing placeholders are reserved, Unicode email addresses are masked completely, and valid card numbers beside separated list numbers are detected. No new detector categories or runtime dependencies.
@@ -110,3 +118,4 @@ Local preparation evidence: 151 tests passed, 13 real Git fixtures skipped by sa
 Client guidance and remaining compatibility limits: [docs/CLIENTS.md](docs/CLIENTS.md). The former Windsurf guidance redirects to a different product's documentation; current installed-client compatibility remains unverified. No third-party AI desktop installation is required on the owner's computer.
 
 The public task tracker is [Open Source: release readiness](https://github.com/users/PromptAudit-SaaS/projects/1). Community and support rules are English. No certification, complete detection or physical memory-erasure claim is permitted.
+Local acceptance, 27 December 2026 (Zurich): independently assembled source with vendored Shield: 257 passed, 14 skipped, zero failed. The skipped cases are the real Git/hook fixtures because this sandbox refuses temporary git repositories. All Shield test documents and the already installed development-only provider SDKs were supplied in the isolated copy; they are not runtime dependencies or tarball contents. Strict package typecheck passed. The actual npm-pack archive contained eight allowlisted regular files; SHA-256 86d588678c9b0e7bb1d10912feb37dd47eface6fac8e1c60a885e1f56bce9d0d. The extracted Node CLI reported 0.2.3, preserved scan JSON and returned its new pattern-only warning, and its real stdio process masked/restored a fictional Unicode email, an existing token and a card beside numbers. Local MCPB/Registry metadata was assembled; no external submission occurred. This is a later local candidate, not the published immutable 0.2.3 archive.

@@ -2,11 +2,22 @@ import { lstatSync, existsSync, readFileSync, mkdirSync, writeFileSync, renameSy
 import { dirname, join, resolve, parse } from "node:path";
 import { randomUUID } from "node:crypto";
 
+// Only fixed, content-free setup messages may reach the CLI.
+export class SetupError extends Error {
+  constructor(public readonly kind: "invalid-json" | "invalid-shape" | "conflict") {
+    super({
+      "invalid-json": "Invalid JSON configuration; no changes.",
+      "invalid-shape": "Configuration and mcpServers must be JSON objects; no changes.",
+      conflict: "Conflicting PromptAudit entry exists; nothing overwritten.",
+    }[kind]);
+  }
+}
+
 export type Client = "claude" | "cursor" | "windsurf";
 export interface SetupEnvironment { home: string; platform: string; appData?: string }
 export interface SetupResult { client: Client; path: string; status: "preview" | "written" | "unchanged" | "not-found"; backup?: string }
 export const CLIENTS: readonly Client[] = ["claude", "cursor", "windsurf"];
-export const SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.3"] };
+export const SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.4"] };
 const MAX_CONFIG_BYTES = 1_000_000;
 
 export function configPath(client: Client, env: SetupEnvironment): string {
@@ -26,10 +37,10 @@ function object(value: unknown): value is Record<string, unknown> {
 
 export function mergeConfig(source: string): { content: string; unchanged: boolean } {
   let config: unknown;
-  try { config = JSON.parse(source); } catch { throw new Error("Invalid JSON configuration; no changes."); }
-  if (!object(config)) throw new Error("Configuration must be a JSON object.");
+  try { config = JSON.parse(source); } catch { throw new SetupError("invalid-json"); }
+  if (!object(config)) throw new SetupError("invalid-shape");
   const servers = config["mcpServers"] ?? {};
-  if (!object(servers)) throw new Error("mcpServers must be a JSON object.");
+  if (!object(servers)) throw new SetupError("invalid-shape");
   const existing = servers["promptaudit"];
   if (existing !== undefined) {
     if (object(existing) && existing["command"] === SERVER_CONFIG.command &&
@@ -37,7 +48,7 @@ export function mergeConfig(source: string): { content: string; unchanged: boole
       Object.keys(existing).every((key) => key === "command" || key === "args")) {
       return { content: source, unchanged: true };
     }
-    throw new Error("Conflicting PromptAudit entry exists; nothing overwritten.");
+    throw new SetupError("conflict");
   }
   return { content: JSON.stringify({ ...config, mcpServers: { ...servers, promptaudit: SERVER_CONFIG } }, null, 2) + "\n", unchanged: false };
 }

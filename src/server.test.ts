@@ -173,7 +173,7 @@ describe("Werkzeugbeschreibungen entsprechen dem Verhalten", () => {
     expect(hit.content[0]?.text).toBe("Detected: EMAIL: 1");
     expect(hit.structuredContent).toEqual({ counts: { EMAIL: 1 }, clean: false });
     const none = callTool("scan_json", { json: '{"note":"hello"}' });
-    expect(none.content[0]?.text).toBe("Detected: none");
+    expect(none.content[0]?.text).toBe("No known pattern found");
     expect(none.structuredContent).toEqual({ counts: {}, clean: true });
   });
   test("Rückwandlung: unbekannte Platzhalter bleiben, Sitzung bleibt nutzbar, feste Fehlermeldung", () => {

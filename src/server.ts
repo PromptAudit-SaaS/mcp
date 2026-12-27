@@ -4,7 +4,7 @@ import { transformSerializedJson } from "./shield/tool-calls";
 import { customTerms, maskInput, TERM_LIMITS } from "./masking";
 import { FILE_LIMITS, FileError, maskFileText, readWorkspaceFile, workspaceRoot, type FileFormat } from "./file";
 
-export const VERSION = "0.2.3";
+export const VERSION = "0.2.4";
 export const LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1_000_000, restored: 2_000_000, storedCharacters: 8_000_000 } as const;
 export const MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16_384;
 interface Session { map: Map<string, string>; expires: number; size: number; timer: ReturnType<typeof setTimeout> }
@@ -60,7 +60,7 @@ const summary = (counts: Partial<Record<MaskCategory, number>>) =>
 const termsSchema = { type: "array", maxItems: TERM_LIMITS.count, items: { type: "string", minLength: 1, maxLength: TERM_LIMITS.length }, description: "Optional extra literal terms for this call only, e.g. project code names or client names. They are added to the built-in detectors, never used instead of them; omit the field to use the built-in detectors alone. Up to 1000 terms of 1–256 UTF-16 code units each, matched as whole words, case-insensitively; no regular expressions. Matches are reported under the category TERM (placeholders [TERM_n] when masking); built-in detections take priority. The term list is not kept after the call." };
 const sessionNote = "The session_id is 32 hexadecimal characters, valid only in this local server process and expires at most 60 minutes after creation; it ends earlier when the process exits or when memory limits (500 sessions, 8,000,000 stored characters) evict the oldest session. Keep it unchanged to restore the placeholders.";
 const maskResult = "Returns one JSON object, identical in the text content and in structuredContent: `masked` (the input with every detected value replaced by a placeholder of the form [CATEGORY_n], e.g. [EMAIL_1] or [IBAN_1]; the same value receives the same placeholder within one call), `session_id` and `counts` (distinct masked values per category). The placeholder-to-original mapping is never returned.";
-const scanResult = "Returns the text `Detected: CATEGORY: n, …` (or `Detected: none`) and structuredContent with `counts` (distinct detected values per category) and `clean` (true when nothing was detected). No placeholders, no session_id and no stored mapping, so there is nothing to restore.";
+const scanResult = "Returns the text `Detected: CATEGORY: n, …` (or `No known pattern found`) and structuredContent with `counts` (distinct detected values per category) and `clean` (true when nothing was detected). No placeholders, no session_id and no stored mapping, so there is nothing to restore.";
 const patternNote = "Detection is pattern-based (e-mail addresses, phone numbers, IBANs, card numbers, names after a title, database URLs, API keys, private keys and similar secrets): values that match no pattern stay unmasked, and this tool does not intercept anything automatically.";
 const pathSchema = { type: "string", minLength: 1, maxLength: FILE_LIMITS.path, description: "File path relative to the project directory the server was started with (--root), e.g. `data/customers.csv`. Paths outside it, symbolic links, directories, non-UTF-8 files and files above 1 MB are refused with an error; nothing is listed or written." };
 
@@ -73,7 +73,7 @@ export const TOOLS = [
   },
   {
     name: "scan_text",
-    description: `Checks free-form text for sensitive values and reports only how many were found per category, never the values themselves. Use it to decide whether text needs masking or to verify that text is clean before sharing it; use mask_text when you need the masked text back, scan_json for serialized JSON and scan_file (when offered) for a project file. ${scanResult} ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the text is free of secrets.`,
+    description: `Checks free-form text for sensitive values and reports only how many were found per category, never the values themselves. Use it to decide whether text needs masking or to check for known patterns before sharing it; use mask_text when you need the masked text back, scan_json for serialized JSON and scan_file (when offered) for a project file. ${scanResult} ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the text is free of secrets.`,
     inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to scan, at most 1,000,000 characters. The response contains categories and counts, not matched values." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
     annotations: { title: "Scan text", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -168,7 +168,7 @@ export function callTool(name: string, input: unknown): ToolResult {
     } else result = maskInput(source, field === "json", terms);
     if (mode === "scan") {
       result.map.clear();
-      return { content: [{ type: "text", text: `Detected: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: Object.keys(result.counts).length === 0, ...details } };
+      return { content: [{ type: "text", text: Object.keys(result.counts).length === 0 ? "No known pattern found" : `Detected: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: Object.keys(result.counts).length === 0, ...details } };
     }
     // Every accepted masking result must fit the restore tools' input limit, otherwise it could never be restored.
     if (result.masked.length > LIMITS.text) {
