@@ -12,11 +12,11 @@ An MIT-licensed tool for **local PII detection, secret scanning and reversible d
 
 ![Terminal recording: a notes file with a fictional name, email address, phone number, IBAN, card number, database URL and API key is printed, then the mask command prints the same lines with numbered placeholders](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/demo.gif)
 
-*Recorded from a real run of the published 0.2.2 `mask` command on the fictional file below (`scripts/render-demo.py`); placeholder highlighting was added for readability. The same text is printed in [See it work](#see-it-work).*
+*Recorded from a real run of the published 0.2.3 `mask` command on the fictional file below (`scripts/render-demo.py`); placeholder highlighting was added for readability. The same text is printed in [See it work](#see-it-work).*
 
 For developers looking for **PII masking, secret scanning and local LLM-security guardrails for AI agent workflows**: connect the stdio MCP tools to Cursor, Claude Desktop or Claude Code, or use the CLI to mask text before sharing it. These are explicit tools, not automatic interception; client configuration and untested integration boundaries are documented below.
 
-`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.3 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
+`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.4 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
 [Choose a local workflow](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/WORKFLOWS.md) · [Open source and organisational requirements](#open-source-and-the-promptaudit-platform)
 
@@ -25,7 +25,7 @@ For developers looking for **PII masking, secret scanning and local LLM-security
 The same example as text:
 
 ```bash
-npx @promptaudit/mcp@0.2.3 mask notes.txt
+npx @promptaudit/mcp@0.2.4 mask notes.txt
 ```
 
 Before, `notes.txt`:
@@ -61,15 +61,15 @@ Requires Node.js 18 or later and the client. Choose **one** client below. `npx` 
 ### Cursor
 
 ```sh
-npx @promptaudit/mcp@0.2.3 init --client cursor
-npx @promptaudit/mcp@0.2.3 init --client cursor --write
+npx @promptaudit/mcp@0.2.4 init --client cursor
+npx @promptaudit/mcp@0.2.4 init --client cursor --write
 ```
 
 ### Claude Desktop
 
 ```sh
-npx @promptaudit/mcp@0.2.3 init --client claude
-npx @promptaudit/mcp@0.2.3 init --client claude --write
+npx @promptaudit/mcp@0.2.4 init --client claude
+npx @promptaudit/mcp@0.2.4 init --client claude --write
 ```
 
 **Run the first line, review the proposed configuration, then run the second only if you accept it.** Existing unrelated servers are preserved, existing configuration is backed up, and conflicting entries are refused. Restart the client if required, then check that PromptAudit's tools appear.
@@ -77,7 +77,7 @@ npx @promptaudit/mcp@0.2.3 init --client claude --write
 ### Claude Code
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.3
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.4
 claude mcp get promptaudit
 ```
 
@@ -94,8 +94,8 @@ See [client configuration and acceptance limits](docs/CLIENTS.md) for platform p
 **1. Check a file or a diff, nothing to install first**
 
 ```bash
-npx @promptaudit/mcp@0.2.3 scan notes.txt
-git diff --no-ext-diff | npx @promptaudit/mcp@0.2.3 scan
+npx @promptaudit/mcp@0.2.4 scan notes.txt
+git diff --no-ext-diff | npx @promptaudit/mcp@0.2.4 scan
 ```
 
 `scan` prints category counts only, never the matched values. Exit code 0 means no supported pattern was detected, 1 means matches, 2 means an input error.
@@ -107,7 +107,7 @@ Use the [Cursor / Claude Desktop / Claude Code setup above](#connect-cursor-clau
 Client profiles: `cursor`, `windsurf`, `claude` (Claude Desktop), `all`. For Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.3
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.4
 ```
 
 **3. Use the tools from your assistant**
@@ -201,8 +201,8 @@ Using or contributing to the open-source tools does not require a platform accou
 ## Setup: preview first, write explicitly
 
 ```bash
-npx @promptaudit/mcp@0.2.3 init
-npx @promptaudit/mcp@0.2.3 init --client cursor --write
+npx @promptaudit/mcp@0.2.4 init
+npx @promptaudit/mcp@0.2.4 init --client cursor --write
 ```
 
 Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an explicit selection, only existing configuration directories are considered; this does not check whether the application is installed or running. Explicit client selection may create its directory. Configuration is never changed without `--write`. Existing files receive a private backup alongside the original; unrelated servers are preserved. Conflicting PromptAudit entries, invalid JSON and symbolic links are rejected, not overwritten. When configuring multiple clients, earlier changes may remain if a later client has a conflict.
@@ -224,7 +224,7 @@ Alternatively, configure a stdio MCP client manually:
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.3"]
+      "args": ["-y", "@promptaudit/mcp@0.2.4"]
     }
   }
 }
@@ -237,7 +237,7 @@ Alternatively, configure a stdio MCP client manually:
 Claude Code uses manual stdio configuration; `init --client claude` targets Claude Desktop, not Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.3
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.4
 ```
 
 Review project configuration and client permissions before use. This command is documented against vendor guidance, not an end-to-end client certification. Installing a server does not prevent original text reaching a model through other tools.
@@ -295,7 +295,7 @@ id,dsn,note                                          id,dsn,note
 **Project directory.** Files are read only below the one directory named with `--root <directory>`. The filesystem root and the user's home directory are refused; a `--root` that is missing or too broad stops the server at start instead of starting without file tools.
 
 ```json
-{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.3", "--root", "/absolute/path/to/project"] } } }
+{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.4", "--root", "/absolute/path/to/project"] } } }
 ```
 
 With a reviewed local copy, use `"command": "node"` and `"args": ["/absolute/path/to/dist/cli.js", "--root", "/absolute/path/to/project"]` instead.
@@ -332,6 +332,8 @@ git diff --no-ext-diff | promptaudit-mcp scan
 promptaudit-mcp scan fixture.txt
 ```
 
+The CLI keeps JSON on stdout and writes a content-free pattern summary to stderr: “No known pattern found” or “Known patterns found”. Setup distinguishes invalid JSON, invalid object shape and a conflicting PromptAudit entry; these refusals keep the configuration unchanged and do not print its contents. These wording improvements are local source changes, not a published npm update.
+
 `scan` exit codes: 0 = no supported pattern detected, 1 = matches, 2 = input/processing error. `clean: true` means only “no supported pattern detected”. `mask` does not rewrite the source file. Output may contain undetected sensitive data and must be reviewed before sharing. The CLI reads a file only when it is explicitly supplied. The MCP server reads files only through the two opt-in file tools above and has no Git access tools. The CLI `mask` command masks files as plain text.
 
 Useful as a local building block for text preparation, support logs and Git diffs. Non-developers can also use a compatible MCP client; the data flow, not the profession, determines suitability. Lovable or web chats can receive text already masked locally, but there is no direct automatic integration with this stdio server.
@@ -364,7 +366,7 @@ These rules are pattern matching, not language understanding. New key formats, n
 
 ## Release status
 
-This document describes **0.2.3**. It fixes existing-placeholder collisions, Unicode email masking and valid card numbers beside separated list numbers. The downloaded npm artifact was integrity-checked and exercised with fictional inputs on 26 December 2026. Standalone CI passed on Node 22 and 24, including all fourteen Git/hook fixtures. Registry status is recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md); Registry inclusion is not certification or client approval. The terminal recording above remains the historical published 0.2.2 example, not a new client recording. The immutable npm archive contains the README that shipped with the release; this GitHub README is updated separately.
+This document describes **0.2.4**. Setup now reports invalid JSON, an invalid configuration shape and a conflicting existing entry as three separate errors, and `scan` and the scan tools say "No known pattern found" instead of implying that an input is clean; JSON fields, exit codes, tools and detectors are those of 0.2.3 (existing-placeholder reservation, Unicode email masking, valid card numbers beside separated list numbers). The terminal recording above was made from the published 0.2.3 `mask` command and is not a client recording. Publication, CI and Registry read-backs are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md) and are not asserted here, because the README inside an npm archive is written before publication; Registry inclusion is not certification or client approval. No installed AI client, Windows or macOS run is claimed for this version.
 
 ## Development and testing
 
@@ -382,7 +384,7 @@ Project: [PromptAudit](https://promptaudit.ch) · MIT © PromptAudit
 
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Vulnerability reporting: [SECURITY.md](SECURITY.md) · Distribution prerequisites: [Distribution review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/DISTRIBUTION.md)
 
-Directory listings: [Glama](https://glama.ai/mcp/servers/PromptAudit-SaaS/mcp) · [mcpservers.org](https://mcpservers.org/servers/promptaudit-saas/mcp). Directory ratings are third-party observations, not certification or proof of complete protection.
+Directory listings: [Glama](https://glama.ai/mcp/servers/PromptAudit-SaaS/mcp) · [mcpservers.org](https://mcpservers.org/servers/promptaudit-saas/mcp) · [Serverdex](https://serverdex.io/server/io-github-promptaudit-saas-mcp). Directory ratings are third-party observations, not certification or proof of complete protection.
 
 ## Support and feedback
 
