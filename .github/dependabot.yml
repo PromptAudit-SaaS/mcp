@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Prüft wöchentlich die Bun-Abhängigkeiten
+  # Weekly check of the Bun dependencies
   - package-ecosystem: "bun"
     directory: "/"
     schedule:
@@ -10,7 +10,7 @@ updates:
       timezone: "Europe/Zurich"
     open-pull-requests-limit: 5
 
-  # Prüft wöchentlich die GitHub-Actions-Workflows
+  # Weekly check of the GitHub Actions workflows
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
