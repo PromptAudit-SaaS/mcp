@@ -58,6 +58,6 @@
     "@anthropic-ai/sdk": "1.22.0",
     "@types/node": "^26.6.11",
     "bun-types": "^1.4.5",
-    "openai": "7.77.0"
+    "openai": "7.82.1"
   }
 }
