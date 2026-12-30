@@ -23,6 +23,17 @@ export interface ShieldResult {
   counts: Partial<Record<Category, number>>;
 }
 
+// Titles before a name (English, German, French, Italian, Spanish, Portuguese, Dutch, Scandinavian, Turkish); not exhaustive.
+// "Sr." does not count before a job title ("Sr. Manager"). Only the name is masked, the title stays.
+const JOB_WORDS = "Manager|Engineer|Developer|Director|Consultant|Analyst|Vice|President|Partner|Associate|Advisor|Adviser|Specialist|Architect|Designer|Scientist|Officer|Executive|Account|Accountant|Auditor|Counsel|Editor|Lead|Principal|Staff|Research|Researcher|Software|Product|Project|Program|Sales|Data|Legal|Technical|Business|Financial|Marketing|Solutions|Systems|Security|Network|Cloud";
+const NAME_TITLES = "(?:Mr|Mrs|Ms|Dr|Prof|Mme|Mlle)\\.?|(?:Hr|Fr|Mevr|Dhr|Srta|Dra)\\.|Sig\\.(?:ra|na)?"
+  + `|Sra?\\.(?![ \\t]+(?:${JOB_WORDS})(?![\\p{L}]))`
+  + "|Miss|Mister|Sir|Herrn?|Frau|Madame?|Mademoiselle|Monsieur|Signor[ae]?|Señor(?:a|ita)?|Senhor(?:a|ita)?|Doña|Mevrouw|Meneer|Mijnheer|Fru|Fröken|Bayan";
+const NAME_WORD = "(?:\\p{Lu}['’])?\\p{Lu}[\\p{Ll}'’]+(?:\\p{Lu}\\p{Ll}+)?(?:-\\p{Lu}[\\p{Ll}'’]+)*";
+const NAME_AFTER_TITLE = new RegExp(
+  `(?<=(?<![\\p{L}\\p{N}])(?:${NAME_TITLES})[ \\t]+(?:(?:Dr|Prof)\\.[ \\t]+){0,2})(?!(?:Dr|Prof)\\.)`
+  + `(?:(?:von|van|de|del|della|di|da|dos|zu)[ \\t]+(?:de[rn][ \\t]+)?)?${NAME_WORD}(?:[ \\t]+(?:(?:von|van|de|del|della|di|da|do|dos)[ \\t]+(?:de[rn][ \\t]+)?)?${NAME_WORD})?`, "gu");
+
 export const DEFAULT_DETECTORS: readonly Detector[] = [
   // Secrets first, so later detectors never split a key.
   { category: "PRIVATE_KEY", pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g },
@@ -43,7 +54,7 @@ export const DEFAULT_DETECTORS: readonly Detector[] = [
   { category: "US_SSN", pattern: /(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g, validate: isValidSsn },
   { category: "ROUTING", pattern: /(?<=\b(?:routing|ABA|RTN|transit)(?:[ \t]+(?:number|no\.?|#))?[ \t]*[:#]?[ \t]*)\d{9}\b/gi, validate: isValidAbaRouting },
   { category: "PHONE", pattern: /(?<![\w+])\+\d{1,3}(?:[ \t.-]?\(?\d{1,4}\)?){2,5}\d(?!\d)/g },
-  { category: "NAME", pattern: /(?<=\b(?:Mr|Mrs|Ms|Dr|Prof)\.?[ \t]+|\bMiss[ \t]+)[A-Z][a-z'-]+(?:[ \t]+[A-Z][a-z'-]+)?/g },
+  { category: "NAME", pattern: NAME_AFTER_TITLE },
 ];
 
 /** Apply the built-in card rule at group boundaries without consuming adjacent list numbers.

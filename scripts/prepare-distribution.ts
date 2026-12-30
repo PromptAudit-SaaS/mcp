@@ -8,7 +8,7 @@ export function distributionMetadata(pkg: { name: string; version: string; mcpNa
     server: {
       $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
       name: pkg.mcpName,
-      description: 'Local stdio masking for explicit text, JSON and project files. Restore returns originals to caller.',
+      description: 'Local masking of API keys, emails, IBANs in text, JSON, files. Restore returns originals to caller.',
       repository: { url: 'https://github.com/PromptAudit-SaaS/mcp', source: 'github' },
       version: pkg.version,
       packages: [{ registryType: 'npm', identifier: pkg.name, version: pkg.version, transport: { type: 'stdio' } }],

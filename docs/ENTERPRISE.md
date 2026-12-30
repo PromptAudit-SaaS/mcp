@@ -50,7 +50,7 @@ See [client configuration](CLIENTS.md) for paths and vendor references. Merge in
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.4"]
+      "args": ["-y", "@promptaudit/mcp@0.2.5"]
     }
   }
 }
@@ -63,7 +63,7 @@ See [client configuration](CLIENTS.md) for paths and vendor references. Merge in
 The automatic `init --client claude` profile targets **Claude Desktop**, not Claude Code. Claude Code supports manual local stdio configuration:
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.4
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.5
 ```
 
 Project scope writes `.mcp.json`; inspect the change and obtain required workspace approval. Do not overwrite an existing project configuration. Equivalent entry:
@@ -74,7 +74,7 @@ Project scope writes `.mcp.json`; inspect the change and obtain required workspa
     "promptaudit": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.4"]
+      "args": ["-y", "@promptaudit/mcp@0.2.5"]
     }
   }
 }

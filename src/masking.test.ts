@@ -49,3 +49,11 @@ test('defektes und zu tiefes JSON, zusätzliche Felder und unbekannte Sitzungen 
   clearSessions();
   expect(callTool('restore_json', { json: '"[TERM_1]"', session_id: result.structuredContent?.session_id }).isError).toBe(true);
 });
+test('names after titles in several languages are masked and restored; the title stays', () => {
+  const text = 'Frau Dr. Ilse Zorven, Monsieur de Zorvin, Señor Zorvén and Sr. Manager stay readable.';
+  const result = callTool('mask_text', { text });
+  expect(result.structuredContent?.masked).toBe('Frau Dr. [NAME_1], Monsieur [NAME_2], Señor [NAME_3] and Sr. Manager stay readable.');
+  expect(callTool('scan_text', { text }).structuredContent?.counts.NAME).toBe(3);
+  const session_id = result.structuredContent?.session_id;
+  expect(callTool('restore_text', { text: result.structuredContent?.masked, session_id }).content[0]?.text).toBe(text);
+});
