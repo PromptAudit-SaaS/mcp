@@ -1,5 +1,17 @@
 # Consolidated release checklist
 
+## 0.2.5 publication evidence — 30 December 2026
+
+Owner approval in chat, 30 December 2026: publish the prepared version. Names are masked after a title in several languages (for example Herr, Frau, Madame, Monsieur, Signora, Señor, Senhora, Mevrouw) and not only after English titles; only the name is masked, the list is not exhaustive and names without a title remain unmasked. The README adds manual entries for VS Code and Zed taken from the vendors' documentation, and package and Registry texts name API keys, emails, IBAN and Claude Code. Tools, limits, JSON fields, exit codes and runtime dependencies are unchanged. The vendored Shield source carries the new name rule; Shield itself was not republished and remains 0.2.3 on npm.
+
+- The candidate was staged on `release-0.2.5` (`f4514094ed2d23fca7288a41afa9473d8a550711`, PR #33) and squash-merged with an identical tree; GitHub release v0.2.5, source `f74f77376153ae78fdbb26a728eb7ae1a013b3ed`. All eight candidate checks passed (two CI runs on Node 22 and 24, CodeQL).
+- Standalone CI job log, Node 22: 209 passed, zero failed, including all fourteen real Git/hook fixtures; dependency audit clean; release policy verified eight files.
+- npm trusted publication run `52707459149` succeeded. Exact version 0.2.5 and `mcpName` were read back and `latest` is 0.2.5. Downloaded archive: eight allowlisted files, SHA-1 `1893218daaeb6bba5b7936a83b26fee77b357cef` and SHA-512 match npm, SHA-256 `87f648ce9b8804ef481e70a650d816b1657927ce76b180b11723714d3804c19a`; `dist/cli.js` is byte-identical to the locally tested build. npm lists a provenance attestation; this is not an independent SLSA certification.
+- Fresh installation of `@promptaudit/mcp@0.2.5`, fictional data, Linux: `--version` returned 0.2.5; `mask` replaced the names after Herr, Signora and Mevrouw and an email and left "Sr. Manager" unchanged; the stdio process reported 0.2.5, listed six tools, masked the names after "Frau Dr." and "Monsieur" and restored the original text.
+- Registry: the workflow was set to 0.2.5 and release source `f74f7737` (`316fe5b6`) before the run; run `52707949531` succeeded. Official API read-back: 0.2.5 active and latest, published `2026-12-30T08:02:01.103267Z`, with the new description. Inclusion is not certification or client approval.
+- The README recording was regenerated from the published 0.2.4 `mask` command on its fictional example (1000×758, 32 frames, 20.9 seconds). It is a CLI recording, not an installed AI-client demonstration.
+- Not performed: any installed AI-editor session (including VS Code and Zed), Windows or macOS runtime, an independent security certification.
+
 ## 0.2.4 publication evidence — 27 December 2026
 
 Owner approval in chat, 27 December 2026: publish the prepared corrections as well. Setup distinguishes invalid JSON, an invalid configuration shape and a conflicting existing entry. Scan output says "No known pattern found", not that an input is clean; JSON fields and exit codes are unchanged. No regional detectors or runtime dependencies were added; the vendored Shield source is that of 0.2.3 and Shield itself was not republished.

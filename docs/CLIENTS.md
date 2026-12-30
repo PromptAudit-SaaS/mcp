@@ -6,7 +6,7 @@ These are documented configurations, not verified installations in every client.
 
 This is a local **stdio** server. It processes only explicitly supplied input. It does not automatically intercept other tools or prompts. Restore tools return originals to the client, which may forward them to a model. Use fictional values for checks.
 
-**0.2.4 is published on npm** and its artifact was read back on 27 December 2026. The separate official MCP Registry submission succeeded on 27 December 2026; API read-back confirmed 0.2.4 as active and latest ([RELEASE.md](../RELEASE.md)). Directory/staged scans and local pre-commit installation are included since 0.1.4; `scan_json` and the opt-in file tools since 0.2.0. This does not establish installed-client compatibility. `npx` may download packages; the server itself makes no network calls.
+**0.2.5 is published on npm** and its artifact was read back on 30 December 2026. The separate official MCP Registry submission succeeded on 30 December 2026; API read-back confirmed 0.2.5 as active and latest ([RELEASE.md](../RELEASE.md)). Directory/staged scans and local pre-commit installation are included since 0.1.4; `scan_json` and the opt-in file tools since 0.2.0. This does not establish installed-client compatibility. `npx` may download packages; the server itself makes no network calls.
 
 ## Claude Desktop
 
