@@ -59,6 +59,10 @@ function isValidAbaRouting(raw) {
 }
 
 // src/shield/engine.ts
+var JOB_WORDS = "Manager|Engineer|Developer|Director|Consultant|Analyst|Vice|President|Partner|Associate|Advisor|Adviser|Specialist|Architect|Designer|Scientist|Officer|Executive|Account|Accountant|Auditor|Counsel|Editor|Lead|Principal|Staff|Research|Researcher|Software|Product|Project|Program|Sales|Data|Legal|Technical|Business|Financial|Marketing|Solutions|Systems|Security|Network|Cloud";
+var NAME_TITLES = "(?:Mr|Mrs|Ms|Dr|Prof|Mme|Mlle)\\.?|(?:Hr|Fr|Mevr|Dhr|Srta|Dra)\\.|Sig\\.(?:ra|na)?" + `|Sra?\\.(?![ \\t]+(?:${JOB_WORDS})(?![\\p{L}]))` + "|Miss|Mister|Sir|Herrn?|Frau|Madame?|Mademoiselle|Monsieur|Signor[ae]?|Señor(?:a|ita)?|Senhor(?:a|ita)?|Doña|Mevrouw|Meneer|Mijnheer|Fru|Fröken|Bayan";
+var NAME_WORD = "(?:\\p{Lu}['’])?\\p{Lu}[\\p{Ll}'’]+(?:\\p{Lu}\\p{Ll}+)?(?:-\\p{Lu}[\\p{Ll}'’]+)*";
+var NAME_AFTER_TITLE = new RegExp(`(?<=(?<![\\p{L}\\p{N}])(?:${NAME_TITLES})[ \\t]+(?:(?:Dr|Prof)\\.[ \\t]+){0,2})(?!(?:Dr|Prof)\\.)` + `(?:(?:von|van|de|del|della|di|da|dos|zu)[ \\t]+(?:de[rn][ \\t]+)?)?${NAME_WORD}(?:[ \\t]+(?:(?:von|van|de|del|della|di|da|do|dos)[ \\t]+(?:de[rn][ \\t]+)?)?${NAME_WORD})?`, "gu");
 var DEFAULT_DETECTORS = [
   { category: "PRIVATE_KEY", pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g },
   { category: "DATABASE_URL", pattern: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|amqps):\/\/[^\s"'<>/@]+:[^\s"'<>/@]+@[^\s"'<>]+/gi },
@@ -77,7 +81,7 @@ var DEFAULT_DETECTORS = [
   { category: "US_SSN", pattern: /(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g, validate: isValidSsn },
   { category: "ROUTING", pattern: /(?<=\b(?:routing|ABA|RTN|transit)(?:[ \t]+(?:number|no\.?|#))?[ \t]*[:#]?[ \t]*)\d{9}\b/gi, validate: isValidAbaRouting },
   { category: "PHONE", pattern: /(?<![\w+])\+\d{1,3}(?:[ \t.-]?\(?\d{1,4}\)?){2,5}\d(?!\d)/g },
-  { category: "NAME", pattern: /(?<=\b(?:Mr|Mrs|Ms|Dr|Prof)\.?[ \t]+|\bMiss[ \t]+)[A-Z][a-z'-]+(?:[ \t]+[A-Z][a-z'-]+)?/g }
+  { category: "NAME", pattern: NAME_AFTER_TITLE }
 ];
 function replaceDetector(text, detector, replace) {
   if (detector !== DEFAULT_DETECTORS.find((d) => d.category === "CREDIT_CARD")) {
@@ -819,7 +823,7 @@ function maskFileText(text, extension, terms) {
 }
 
 // src/server.ts
-var VERSION = "0.2.4";
+var VERSION = "0.2.5";
 var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, restored: 2000000, storedCharacters: 8000000 };
 var MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16384;
 
@@ -1054,7 +1058,7 @@ class SetupError extends Error {
   }
 }
 var CLIENTS = ["claude", "cursor", "windsurf"];
-var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.4"] };
+var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.5"] };
 var MAX_CONFIG_BYTES = 1e6;
 function configPath(client, env) {
   if (client === "cursor")

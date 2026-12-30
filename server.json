@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.PromptAudit-SaaS/mcp",
-  "description": "Local stdio masking for explicit text, JSON and project files. Restore returns originals to caller.",
+  "description": "Local masking of API keys, emails, IBANs in text, JSON, files. Restore returns originals to caller.",
   "repository": {
     "url": "https://github.com/PromptAudit-SaaS/mcp",
     "source": "github"
   },
-  "version": "0.2.4",
+  "version": "0.2.5",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@promptaudit/mcp",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "transport": {
         "type": "stdio"
       }

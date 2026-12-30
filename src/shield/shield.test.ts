@@ -24,6 +24,34 @@ describe("shield", () => {
     const out = await withShield("mail a@b.ch", async (p) => { expect(p).not.toContain("a@b.ch"); return `ok ${p}`; });
     expect(out).toBe("ok mail a@b.ch");
   });
+  test("masks names after titles in several languages and keeps the title", () => {
+    const cases: [string, string][] = [
+      ["Herr Zorven kommt", "Herr [NAME_1] kommt"],
+      ["Frau Dr. Ilse Zorven-Kallweit", "Frau Dr. [NAME_1]"],
+      ["Herrn Prof. Dr. Zorven", "Herrn Prof. Dr. [NAME_1]"],
+      ["Madame Zorven", "Madame [NAME_1]"],
+      ["Monsieur de Zorven", "Monsieur [NAME_1]"],
+      ["Mme Zorven", "Mme [NAME_1]"],
+      ["Sig.ra Zorvini", "Sig.ra [NAME_1]"],
+      ["Señor Zorvén Pallares", "Señor [NAME_1]"],
+      ["Senhora Zorva dos Santos", "Senhora [NAME_1]"],
+      ["Sra. Zorva", "Sra. [NAME_1]"],
+      ["Mevrouw van der Zorven", "Mevrouw [NAME_1]"],
+      ["Fru Zorvensson", "Fru [NAME_1]"],
+      ["Bayan Zorvenoglu", "Bayan [NAME_1]"],
+      ["Mr O'Zorven", "Mr [NAME_1]"],
+    ];
+    for (const [input, masked] of cases) {
+      const r = shield(input);
+      expect(r.masked).toBe(masked);
+      expect(unshield(r.masked, r.map)).toBe(input);
+    }
+  });
+  test("a title without a following name and a job title after Sr. stay", () => {
+    for (const t of ["Sr. Manager Zorven", "Frau meldet sich", "Herr und Frau sind da", "Dear Sir or Madam", "Zorven kommt ohne Anrede"]) {
+      expect(shield(t).masked).toBe(t);
+    }
+  });
   test("company names without title stay", () => {
     expect(shield("Visit the Apple Store").masked).toBe("Visit the Apple Store");
   });

@@ -2,7 +2,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/PromptAudit-SaaS/mcp?style=flat&label=GitHub%20stars)](https://github.com/PromptAudit-SaaS/mcp)
 
-[See the before/after](#see-it-work) · [Connect your client](#connect-cursor-claude-desktop-or-claude-code) · [Report a fictional counterexample](https://github.com/PromptAudit-SaaS/mcp/issues)
+[See the before/after](#see-it-work) · [Connect your client](#connect-your-client) · [Report a fictional counterexample](https://github.com/PromptAudit-SaaS/mcp/issues)
 
 ![PromptAudit MCP – local masking for MCP clients and the CLI](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/banner.png)
 
@@ -12,11 +12,11 @@ An MIT-licensed tool for **local PII detection, secret scanning and reversible d
 
 ![Terminal recording: a notes file with a fictional name, email address, phone number, IBAN, card number, database URL and API key is printed, then the mask command prints the same lines with numbered placeholders](https://raw.githubusercontent.com/PromptAudit-SaaS/mcp/main/assets/demo.gif)
 
-*Recorded from a real run of the published 0.2.3 `mask` command on the fictional file below (`scripts/render-demo.py`); placeholder highlighting was added for readability. The same text is printed in [See it work](#see-it-work).*
+*Recorded from a real run of the published 0.2.4 `mask` command on the fictional file below (`scripts/render-demo.py`); placeholder highlighting was added for readability. The same text is printed in [See it work](#see-it-work).*
 
-For developers looking for **PII masking, secret scanning and local LLM-security guardrails for AI agent workflows**: connect the stdio MCP tools to Cursor, Claude Desktop or Claude Code, or use the CLI to mask text before sharing it. These are explicit tools, not automatic interception; client configuration and untested integration boundaries are documented below.
+For developers looking for **PII masking, secret scanning and local LLM-security guardrails for AI agent workflows**: connect the stdio MCP tools to Cursor, Claude Desktop or Claude Code (manual entries for VS Code and Zed are [documented below](#connect-your-client)), or use the CLI to mask text before sharing it. These are explicit tools, not automatic interception; client configuration and untested integration boundaries are documented below.
 
-`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.4 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
+`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.5 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
 [Choose a local workflow](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/WORKFLOWS.md) · [Open source and organisational requirements](#open-source-and-the-promptaudit-platform)
 
@@ -25,7 +25,7 @@ For developers looking for **PII masking, secret scanning and local LLM-security
 The same example as text:
 
 ```bash
-npx @promptaudit/mcp@0.2.4 mask notes.txt
+npx @promptaudit/mcp@0.2.5 mask notes.txt
 ```
 
 Before, `notes.txt`:
@@ -53,23 +53,24 @@ All values are fictional. This is the output of the `mask` command. Values the p
 - **Nothing leaves your machine at runtime:** zero runtime dependencies and no network connections. `npx` itself may download the package.
 - **Checked, not guessed:** IBANs (mod-97), payment cards (Luhn) and ABA routing numbers are masked only when the checksum passes, not on digit patterns alone.
 - **Reversible:** the placeholder map stays in local process memory. Over MCP, restoring returns the originals to the calling client.
+- **File tools are opt-in:** `mask_file` and `scan_file` exist only when the server is started with `--root <directory>`, so a default installation and directory listings show six tools. See [Project files](#project-files).
 
-## Connect Cursor, Claude Desktop or Claude Code
+## Connect your client
 
-Requires Node.js 18 or later and the client. Choose **one** client below. `npx` may download the package; the running server opens no network connections.
+Requires Node.js 18 or later and the client. Choose **one** client below: Cursor and Claude Desktop through `init`, Claude Code through its own command, VS Code and Zed through a manual entry. `npx` may download the package; the running server opens no network connections.
 
 ### Cursor
 
 ```sh
-npx @promptaudit/mcp@0.2.4 init --client cursor
-npx @promptaudit/mcp@0.2.4 init --client cursor --write
+npx @promptaudit/mcp@0.2.5 init --client cursor
+npx @promptaudit/mcp@0.2.5 init --client cursor --write
 ```
 
 ### Claude Desktop
 
 ```sh
-npx @promptaudit/mcp@0.2.4 init --client claude
-npx @promptaudit/mcp@0.2.4 init --client claude --write
+npx @promptaudit/mcp@0.2.5 init --client claude
+npx @promptaudit/mcp@0.2.5 init --client claude --write
 ```
 
 **Run the first line, review the proposed configuration, then run the second only if you accept it.** Existing unrelated servers are preserved, existing configuration is backed up, and conflicting entries are refused. Restart the client if required, then check that PromptAudit's tools appear.
@@ -77,11 +78,44 @@ npx @promptaudit/mcp@0.2.4 init --client claude --write
 ### Claude Code
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.4
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.5
 claude mcp get promptaudit
 ```
 
 Claude Code is configured with its own command, not with `init`. `--scope project` writes `.mcp.json` in the current project: review it before committing, and approve the server when Claude Code asks. The second line shows whether the server connected. This follows the [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp); an installed Claude Code session has not been verified here.
+
+### VS Code (manual entry)
+
+```json
+{
+  "mcpServers": {
+    "promptaudit": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@promptaudit/mcp@0.2.5"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+`init` does not configure VS Code. The [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) describes a top-level `mcpServers` object in `.mcp.json` at the workspace root or in `~/.copilot/mcp-config.json`. Merge the `promptaudit` entry into the existing object; do not replace the file. The older `.vscode/mcp.json` uses a different `servers` format that the vendor documents as deprecated. This entry follows vendor guidance read on 30 December 2026; an installed VS Code session has not been verified here.
+
+### Zed (manual entry)
+
+```json
+{
+  "context_servers": {
+    "promptaudit": {
+      "command": "npx",
+      "args": ["-y", "@promptaudit/mcp@0.2.5"],
+      "env": {}
+    }
+  }
+}
+```
+
+`init` does not configure Zed. The [Zed MCP documentation](https://zed.dev/docs/ai/mcp) describes local entries under `context_servers` in the Zed settings (`Settings → AI → MCP Servers`). Merge the entry into existing settings without replacing other entries. A green indicator means the local server is running, not that masking is complete; real Zed tool calls have not been verified here.
 
 Try with fictional data: ask your assistant to call `mask_text` on `Email: jane.miller@example.com`. Keep the returned `session_id`; use it with `restore_text` and the returned masked text to try the local round trip. Restoration returns the original to the client.
 
@@ -94,21 +128,17 @@ See [client configuration and acceptance limits](docs/CLIENTS.md) for platform p
 **1. Check a file or a diff, nothing to install first**
 
 ```bash
-npx @promptaudit/mcp@0.2.4 scan notes.txt
-git diff --no-ext-diff | npx @promptaudit/mcp@0.2.4 scan
+npx @promptaudit/mcp@0.2.5 scan notes.txt
+git diff --no-ext-diff | npx @promptaudit/mcp@0.2.5 scan
 ```
 
 `scan` prints category counts only, never the matched values. Exit code 0 means no supported pattern was detected, 1 means matches, 2 means an input error.
 
 **2. Add it to your MCP client**
 
-Use the [Cursor / Claude Desktop / Claude Code setup above](#connect-cursor-claude-desktop-or-claude-code): for Cursor and Claude Desktop preview first, then explicitly accept the write.
+Use the [setup above](#connect-your-client): for Cursor and Claude Desktop preview first, then explicitly accept the write; Claude Code, VS Code and Zed each have their own entry there.
 
-Client profiles: `cursor`, `windsurf`, `claude` (Claude Desktop), `all`. For Claude Code:
-
-```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.4
-```
+`init` profiles: `cursor`, `claude` (Claude Desktop), `windsurf` (legacy path, see [client notes](docs/CLIENTS.md)), `all`.
 
 **3. Use the tools from your assistant**
 
@@ -119,7 +149,7 @@ The client now offers `mask_text`, `scan_text`, `mask_json`, `scan_json`, `resto
 | You want to | Use | Where the originals are |
 |---|---|---|
 | Prepare text, logs or a diff before pasting it into any chat or tool | The CLI: `mask`, `scan`, `scan --staged`, commit hook | They stay on your machine; you share only the masked output |
-| Let an assistant mask and restore text or JSON it is working with | The MCP server in Cursor, Windsurf, Claude Desktop or Claude Code | The assistant supplied the text, so its model may already have seen it; restoring returns originals to the client |
+| Let an assistant mask and restore text or JSON it is working with | The MCP server in Cursor, Claude Desktop, Claude Code or another stdio MCP client | The assistant supplied the text, so its model may already have seen it; restoring returns originals to the client |
 | Mask inside your own program, without a model in the loop | The [`@promptaudit/shield`](https://www.npmjs.com/package/@promptaudit/shield) library | In your process only |
 
 A fourth path is opt-in: read-only file tools that mask one named project file (CSV, TSV, JSON, JSON Lines, `.env`, logs, source code) inside a directory you choose. The assistant can then work from the masked version instead of reading the file itself; values the patterns miss stay visible. See [Project files](#project-files).
@@ -127,7 +157,7 @@ A fourth path is opt-in: read-only file tools that mask one named project file (
 ## What it recognises
 
 - **Secrets:** OpenAI, Anthropic, AWS, GitHub and Slack key formats, private-key blocks, JWTs, Bearer values, database and message-broker URLs with credentials, typical `.env` password, secret and token assignments
-- **Personal and payment data:** email addresses, phone numbers in international `+` notation, names after English titles, IBAN for any country code, payment cards, US SSN, ABA routing numbers
+- **Personal and payment data:** email addresses, phone numbers in international `+` notation, names after a title in several languages (for example Mr, Frau, Madame, Señor), IBAN for any country code, payment cards, US SSN, ABA routing numbers
 - **Checked, not guessed:** IBAN (mod-97), payment cards (Luhn) and ABA routing are masked only when the checksum passes; US SSNs follow the structural rules
 - **Your own terms:** up to 1,000 project names or identifiers per call
 
@@ -153,7 +183,7 @@ Use the **CLI before sharing** when originals must not reach a model. An MCP cli
 | Payment cards | Pattern plus Luhn check | Does not identify every payment-data field |
 | US SSN and ABA routing numbers | SSN structural rules; routing checksum | No general national-identifier coverage |
 | Email and international phone numbers | Text patterns | Domestic phone formats and obfuscated values may be missed |
-| Names | Following English titles such as Mr, Ms or Dr | Not general name recognition in any language |
+| Names | Following a title such as Mr, Ms, Dr, Herr, Frau, Madame, Monsieur, Signora, Señor, Senhora or Mevrouw | The title list is not exhaustive; names without a title stay unmasked |
 | Secrets and credential URLs | Supported provider key formats, private keys, JWTs, Bearer values, password/secret/token assignments and credential-bearing database/broker URLs | New formats, encoded values and complex assignments may be missed |
 | Project-specific terms | Explicit custom terms per call | Terms must be supplied; they are not learned automatically |
 
@@ -201,8 +231,8 @@ Using or contributing to the open-source tools does not require a platform accou
 ## Setup: preview first, write explicitly
 
 ```bash
-npx @promptaudit/mcp@0.2.4 init
-npx @promptaudit/mcp@0.2.4 init --client cursor --write
+npx @promptaudit/mcp@0.2.5 init
+npx @promptaudit/mcp@0.2.5 init --client cursor --write
 ```
 
 Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an explicit selection, only existing configuration directories are considered; this does not check whether the application is installed or running. Explicit client selection may create its directory. Configuration is never changed without `--write`. Existing files receive a private backup alongside the original; unrelated servers are preserved. Conflicting PromptAudit entries, invalid JSON and symbolic links are rejected, not overwritten. When configuring multiple clients, earlier changes may remain if a later client has a conflict.
@@ -210,12 +240,12 @@ Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an expl
 | Client profile | Configuration file |
 |---|---|
 | Cursor | `~/.cursor/mcp.json` |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| Windsurf (legacy path; confirm your installed version first, see [client notes](docs/CLIENTS.md)) | `~/.codeium/windsurf/mcp_config.json` |
 | Claude Desktop, macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Claude Desktop, Windows | `%APPDATA%/Claude/claude_desktop_config.json` |
 | Claude profile, Linux | `~/.config/Claude/claude_desktop_config.json` (not a claim of official Linux support) |
 
-These file profiles are automatically tested with fictional configurations, not real editor installations. Current application versions may require different paths or additional permissions. Claude Code is not an automatically configured profile in this release.
+These file profiles are automatically tested with fictional configurations, not real editor installations. Current application versions may require different paths or additional permissions. Claude Code is not an automatically configured profile in this release. VS Code and Zed are not `init` profiles either; use the [manual entries](#connect-your-client).
 
 Alternatively, configure a stdio MCP client manually:
 
@@ -224,7 +254,7 @@ Alternatively, configure a stdio MCP client manually:
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.4"]
+      "args": ["-y", "@promptaudit/mcp@0.2.5"]
     }
   }
 }
@@ -234,13 +264,9 @@ Alternatively, configure a stdio MCP client manually:
 
 ## Claude Code and enterprise review
 
-Claude Code uses manual stdio configuration; `init --client claude` targets Claude Desktop, not Claude Code:
+Claude Code is configured with [its own command](#claude-code); `init --client claude` targets Claude Desktop, not Claude Code.
 
-```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.4
-```
-
-Review project configuration and client permissions before use. This command is documented against vendor guidance, not an end-to-end client certification. Installing a server does not prevent original text reaching a model through other tools.
+Review project configuration and client permissions before use. That command is documented against vendor guidance, not an end-to-end client certification. Installing a server does not prevent original text reaching a model through other tools.
 
 [Enterprise integration and security review](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/ENTERPRISE.md) · [Client configuration](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/CLIENTS.md) · [Registry submission descriptor](https://github.com/PromptAudit-SaaS/mcp/blob/main/server.json) · [Official MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp).
 
@@ -295,7 +321,7 @@ id,dsn,note                                          id,dsn,note
 **Project directory.** Files are read only below the one directory named with `--root <directory>`. The filesystem root and the user's home directory are refused; a `--root` that is missing or too broad stops the server at start instead of starting without file tools.
 
 ```json
-{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.4", "--root", "/absolute/path/to/project"] } } }
+{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.5", "--root", "/absolute/path/to/project"] } } }
 ```
 
 With a reviewed local copy, use `"command": "node"` and `"args": ["/absolute/path/to/dist/cli.js", "--root", "/absolute/path/to/project"]` instead.
@@ -360,13 +386,13 @@ An installed hook refuses commits for exit 1 **and** exit 2. A missing/moved run
 
 ## Recognised patterns and limits
 
-OpenAI, Anthropic, AWS, GitHub and Slack key patterns; private-key blocks; JWTs; credential-bearing PostgreSQL/MySQL/MongoDB/Redis/AMQP URLs; Bearer values; typical `.env` password/secret/token assignments; IBAN; payment cards; US SSNs; ABA routing; email; international phone numbers; names following English titles.
+OpenAI, Anthropic, AWS, GitHub and Slack key patterns; private-key blocks; JWTs; credential-bearing PostgreSQL/MySQL/MongoDB/Redis/AMQP URLs; Bearer values; typical `.env` password/secret/token assignments; IBAN; payment cards; US SSNs; ABA routing; email; international phone numbers; names following a supported title (English, German, French, Italian, Spanish, Portuguese, Dutch, Scandinavian and Turkish forms; not exhaustive).
 
 These rules are pattern matching, not language understanding. New key formats, names without titles, free-form addresses, encoded values and complex or multiline `.env` values may remain undetected. `mask_json` processes serialized JSON: string values only, at most 64 nesting levels and 50,000 strings. Keys, number lexemes (including large integers), whitespace and structure remain unchanged and **unprotected**. Invalid input is rejected. CSV/TSV are processed cell by cell only through `mask_file` and `scan_file`. Free-text masking does not guarantee syntax preservation. Version 0.2.3 reserves existing placeholder-like input instead of reissuing its tokens. Normalization removes invisible characters and folds full-width characters; restoration returns the normalized matched values.
 
 ## Release status
 
-This document describes **0.2.4**. Setup now reports invalid JSON, an invalid configuration shape and a conflicting existing entry as three separate errors, and `scan` and the scan tools say "No known pattern found" instead of implying that an input is clean; JSON fields, exit codes, tools and detectors are those of 0.2.3 (existing-placeholder reservation, Unicode email masking, valid card numbers beside separated list numbers). The terminal recording above was made from the published 0.2.3 `mask` command and is not a client recording. Publication, CI and Registry read-backs are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md) and are not asserted here, because the README inside an npm archive is written before publication; Registry inclusion is not certification or client approval. No installed AI client, Windows or macOS run is claimed for this version.
+This document describes **0.2.5**. Names are now masked after a title in several languages (for example Herr, Frau, Madame, Monsieur, Signora, Señor, Senhora, Mevrouw) and not only after English titles; the title stays readable, the list is not exhaustive and names without a title remain unmasked. Tools, limits, JSON fields, exit codes and the other detectors are those of 0.2.4. The setup section adds manual entries for VS Code and Zed that follow the vendors' documentation and were not run in an installed program. The terminal recording above was made from the published 0.2.4 `mask` command and is not a client recording. Publication, CI and Registry read-backs are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md) and are not asserted here, because the README inside an npm archive is written before publication; Registry inclusion is not certification or client approval. No installed AI client, Windows or macOS run is claimed for this version.
 
 ## Development and testing
 
