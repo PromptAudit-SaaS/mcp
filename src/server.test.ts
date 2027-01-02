@@ -54,7 +54,7 @@ describe("MCP-Werkzeuge", () => {
     expect(callTool("scan_text", { text: "a@example.com" })).toEqual(callTool("scan_text", { text: "a@example.com" }));
     const args = { text: first.masked, session_id: first.session };
     expect(callTool("restore_text", args)).toEqual(callTool("restore_text", args));
-    expect(TOOLS.map((tool) => tool.annotations.idempotentHint)).toEqual([false, true, true, false, true, true, false, true]);
+    expect(TOOLS.map((tool) => tool.annotations.idempotentHint)).toEqual([false, true, true, true, false, true, true, false, true]);
   });
   test("Sitzung endet nach exakt 60 Minuten ab Erstellung, Abrufe verlängern sie nicht", () => {
     const clock = spyOn(Date, "now").mockReturnValue(1_000);
@@ -190,6 +190,8 @@ describe("Werkzeugbeschreibungen entsprechen dem Verhalten", () => {
       expect(tool.description).toMatch(/Use it /);
       expect(tool.description).toMatch(/Returns /);
       const kind = tool.name.split("_")[1];
+      // clear_session has no sibling of its kind; it names the restore tools that stop working afterwards.
+      if (tool.name === "clear_session") { expect(tool.description).toContain("restore_text"); expect(tool.description).toContain("restore_json"); continue; }
       const siblings = TOOLS.filter((other) => other.name !== tool.name && (other.name.startsWith(tool.name.split("_")[0] + "_") || other.name.endsWith("_" + kind)));
       expect(siblings.some((other) => tool.description.includes(other.name))).toBe(true);
     }
@@ -200,13 +202,14 @@ describe("Werkzeugbeschreibungen entsprechen dem Verhalten", () => {
 });
 
 describe("JSON-RPC", () => {
-  test("deklariert genau acht Werkzeuge und alle vier Hinweise", () => {
-    expect(TOOLS.map((tool) => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "mask_json", "restore_json", "scan_json", "mask_file", "scan_file"]);
+  test("deklariert genau neun Werkzeuge und alle vier Hinweise", () => {
+    expect(TOOLS.map((tool) => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "clear_session", "mask_json", "restore_json", "scan_json", "mask_file", "scan_file"]);
     // Glama-Hinweis: Sitzungsdauer steht bereits beim Maskieren im Schema, nicht erst beim Wiederherstellen.
     for (const tool of TOOLS.filter((entry) => entry.name.startsWith("mask_"))) expect(tool.description).toContain("expires at most 60 minutes after creation");
     for (const tool of TOOLS) {
-      expect(tool.annotations.readOnlyHint).toBe(true);
-      expect(tool.annotations.destructiveHint).toBe(false);
+      // Nur clear_session verändert den Zustand: es entfernt eine Zuordnung endgültig.
+      expect(tool.annotations.readOnlyHint).toBe(tool.name !== "clear_session");
+      expect(tool.annotations.destructiveHint).toBe(tool.name === "clear_session");
       expect(tool.annotations.openWorldHint).toBe(false);
       expect(typeof tool.annotations.title).toBe("string");
       for (const field of Object.values(tool.inputSchema.properties)) {

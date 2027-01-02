@@ -192,17 +192,17 @@ describe("mask_file and scan_file tools", () => {
   });
   test("without an explicit project directory there are no file tools", () => {
     configureFiles({});
-    expect(activeTools().map(tool => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "mask_json", "restore_json", "scan_json"]);
+    expect(activeTools().map(tool => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "clear_session", "mask_json", "restore_json", "scan_json"]);
     expect(callTool("mask_file", { path: "clean.txt" })).toEqual({ isError: true, content: [{ type: "text", text: "Unknown tool." }] });
     expect(callTool("scan_file", { path: "clean.txt" })).toEqual({ isError: true, content: [{ type: "text", text: "Unknown tool." }] });
     const init = handle({ jsonrpc: "2.0", id: 1, method: "initialize" })?.result as { instructions: string };
     expect(init.instructions).toContain("no file access");
     configureFiles({ root });
-    expect(activeTools()).toHaveLength(8);
+    expect(activeTools()).toHaveLength(9);
   });
   test("--no-files removes the file tools from discovery and from calls", () => {
     configureFiles({ enabled: false, root });
-    expect(activeTools().map(tool => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "mask_json", "restore_json", "scan_json"]);
+    expect(activeTools().map(tool => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "clear_session", "mask_json", "restore_json", "scan_json"]);
     expect(handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })?.result).toEqual({ tools: activeTools() });
     expect(callTool("mask_file", { path: "clean.txt" })).toEqual({ isError: true, content: [{ type: "text", text: "Unknown tool." }] });
     expect(callTool("mask_text", { text: "jane@example.com" }).isError).toBeUndefined();

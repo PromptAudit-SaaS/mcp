@@ -10,6 +10,8 @@ export type { SseUnshieldOptions } from './sse';
 
 export { CustomTermMatcher } from './custom-terms';
 export { shieldStructured, shieldToolCalls } from './tool-calls';
+export { shieldJson, JSON_LIMITS } from './json';
+export type { ShieldJsonResult } from './json';
 export { wrapOpenAI, wrapAnthropic } from './clients';
 export type { ShieldOptions, MaskCategory } from './session';
 export type { StructuredOptions } from './tool-calls';

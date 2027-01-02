@@ -57,6 +57,15 @@ function isValidAbaRouting(raw) {
   const sum = 3 * (n[0] + n[3] + n[6]) + 7 * (n[1] + n[4] + n[7]) + (n[2] + n[5] + n[8]);
   return sum % 10 === 0;
 }
+function isValidAhv(raw) {
+  const d = raw.replace(/[. ]/g, "");
+  if (!/^756\d{10}$/.test(d))
+    return false;
+  let sum = 0;
+  for (let i = 0;i < 12; i++)
+    sum += Number(d[i]) * (i % 2 === 0 ? 1 : 3);
+  return (10 - sum % 10) % 10 === Number(d[12]);
+}
 
 // src/shield/engine.ts
 var JOB_WORDS = "Manager|Engineer|Developer|Director|Consultant|Analyst|Vice|President|Partner|Associate|Advisor|Adviser|Specialist|Architect|Designer|Scientist|Officer|Executive|Account|Accountant|Auditor|Counsel|Editor|Lead|Principal|Staff|Research|Researcher|Software|Product|Project|Program|Sales|Data|Legal|Technical|Business|Financial|Marketing|Solutions|Systems|Security|Network|Cloud";
@@ -74,9 +83,14 @@ var DEFAULT_DETECTORS = [
   { category: "API_KEY", pattern: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g },
   { category: "API_KEY", pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/g },
   { category: "API_KEY", pattern: /\bxox[abposr]-[A-Za-z0-9-]{10,}/g },
+  { category: "API_KEY", pattern: /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g },
+  { category: "API_KEY", pattern: /\bhf_[A-Za-z0-9]{34,}\b/g },
+  { category: "API_KEY", pattern: /\bglpat-[A-Za-z0-9_-]{20,}/g },
+  { category: "API_KEY", pattern: /\bnpm_[A-Za-z0-9]{36}\b/g },
   { category: "API_KEY", pattern: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}/g },
   { category: "EMAIL", pattern: /(?<![\p{L}\p{M}\p{N}._%+-])[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.[\p{L}\p{M}]{2,}(?![\p{L}\p{M}\p{N}_-])/gu },
   { category: "IBAN", pattern: /\b[A-Z]{2}[ \t-]*\d{2}(?:[ \t-]*[0-9A-Z]){11,30}\b/g, validate: isValidIban },
+  { category: "AHV", pattern: /(?<![\w.])756(?:\.\d{4}\.\d{4}\.\d{2}|\d{10})(?!\w|\.\d)/g, validate: isValidAhv },
   { category: "CREDIT_CARD", pattern: /(?<![\d-])\d(?:[ \t-]?\d){12,18}(?![\d-])/g, validate: isCardNumber },
   { category: "US_SSN", pattern: /(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g, validate: isValidSsn },
   { category: "ROUTING", pattern: /(?<=\b(?:routing|ABA|RTN|transit)(?:[ \t]+(?:number|no\.?|#))?[ \t]*[:#]?[ \t]*)\d{9}\b/gi, validate: isValidAbaRouting },
@@ -402,7 +416,7 @@ function createUnshieldStream(vault, options = {}) {
 }
 
 // src/shield/session.ts
-function createMaskSession(reservedTexts, options = {}) {
+function createMaskSession(reservedTexts, options = {}, seed) {
   const reserved = reservedTexts.map(normalize).join(`
 `);
   if (reserved.length > 1048576)
@@ -411,6 +425,24 @@ function createMaskSession(reservedTexts, options = {}) {
   const vault = new Map, reverse = new Map;
   const counts = {};
   const counters = {};
+  const used = new Set;
+  const categoryOf = (key) => /^\[([A-Z_]+)_(\d+)\]$/.exec(key);
+  for (const [key, value] of seed ?? []) {
+    const parts = categoryOf(key);
+    if (!parts || vault.size >= 1e4)
+      throw new RangeError("Invalid seed.");
+    const category = parts[1];
+    vault.set(key, value);
+    reverse.set(value, key);
+    counters[category] = Math.max(counters[category] ?? 0, Number(parts[2]));
+  }
+  const count = (key, fallback) => {
+    if (used.has(key))
+      return;
+    used.add(key);
+    const category = categoryOf(key)?.[1] ?? fallback;
+    counts[category] = (counts[category] ?? 0) + 1;
+  };
   let active = true;
   const guard = () => {
     if (!active)
@@ -418,8 +450,10 @@ function createMaskSession(reservedTexts, options = {}) {
   };
   const token = (value, category) => {
     const known = reverse.get(value);
-    if (known !== undefined)
+    if (known !== undefined) {
+      count(known, category);
       return known;
+    }
     if (vault.size >= 1e4)
       throw new RangeError("Placeholder limit exceeded.");
     let n = counters[category] ?? 0, key;
@@ -427,7 +461,7 @@ function createMaskSession(reservedTexts, options = {}) {
       key = `[${category}_${++n}]`;
     } while (reserved.includes(key) || vault.has(key));
     counters[category] = n;
-    counts[category] = (counts[category] ?? 0) + 1;
+    count(key, category);
     vault.set(key, value);
     reverse.set(value, key);
     return key;
@@ -472,6 +506,7 @@ function createMaskSession(reservedTexts, options = {}) {
       active = false;
       vault.clear();
       reverse.clear();
+      used.clear();
     }
   };
 }
@@ -494,6 +529,9 @@ function shield2(text, options = DEFAULT_DETECTORS) {
     session.clear();
   }
 }
+// src/server.ts
+import { randomBytes } from "node:crypto";
+
 // src/shield/tool-calls.ts
 function transformSerializedJson(raw, transform, options = {}) {
   if (raw.length > 1048576)
@@ -537,8 +575,6 @@ function transformSerializedJson(raw, transform, options = {}) {
   }
   return out + raw.slice(cursor);
 }
-// src/server.ts
-import { randomBytes } from "node:crypto";
 
 // src/masking.ts
 var TERM_LIMITS = { count: 1000, length: 256 };
@@ -555,30 +591,65 @@ function customTerms(value) {
   }
   return terms;
 }
-function maskWith(rewrite, terms) {
-  const reserved = [];
+var PLACEHOLDER_STYLES = ["tag", "safe"];
+var TAG = /\[([A-Z_]+)_(\d+)\]/g;
+var SAFE = /(?<![A-Za-z0-9_])PA_([A-Z][A-Z_]*)_(\d{3,})(@example\.invalid)?(?![A-Za-z0-9_])/g;
+var wordChar = (char) => char !== undefined && /[A-Za-z0-9_]/.test(char);
+var tagOf = (category, digits) => String(Number(digits)).padStart(3, "0") === digits ? `[${category}_${Number(digits)}]` : undefined;
+function toSafe(text, known) {
+  return text.replace(TAG, (tag, category, n, offset, whole) => {
+    if (!known(tag) || wordChar(whole[offset - 1]) || wordChar(whole[offset + tag.length]))
+      return tag;
+    return `PA_${category}_${n.padStart(3, "0")}${category === "EMAIL" ? "@example.invalid" : ""}`;
+  });
+}
+function fromSafe(text, known) {
+  return text.replace(SAFE, (match, category, digits, suffix) => {
+    const tag = tagOf(category, digits);
+    if (tag === undefined || !known(tag))
+      return match;
+    return category === "EMAIL" ? tag : tag + (suffix ?? "");
+  });
+}
+function placeholderLiterals(text, known) {
+  const found = new Set;
+  for (const match of text.matchAll(TAG))
+    if (!known(match[0]))
+      found.add(match[0]);
+  for (const match of text.matchAll(SAFE)) {
+    const tag = tagOf(match[1] ?? "", match[2] ?? "");
+    if (tag !== undefined && !known(tag))
+      found.add(tag);
+  }
+  return [...found];
+}
+function maskWith(rewrite, terms, context) {
+  const reserved = [...context?.reserved ?? []];
   rewrite((value) => {
     reserved.push(value);
     return value;
   });
-  const session = createMaskSession(reserved, terms === undefined ? {} : { customTerms: terms });
+  const session = createMaskSession(reserved, terms === undefined ? {} : { customTerms: terms }, context?.seed);
+  const seeded = (tag) => context?.seed?.has(tag) ?? false;
   try {
     const map = new Map;
     const masked = rewrite((value) => {
-      const result = session.mask(value);
+      const result = session.mask(context === undefined ? value : fromSafe(value, seeded));
       for (const token of result.match(/\[[A-Z_]+_\d+\]/g) ?? []) {
         const original = session.restore(token);
         if (original !== token)
           map.set(token, original);
       }
-      return result;
+      return context?.style === "safe" ? toSafe(result, (tag) => map.has(tag)) : result;
     });
     return { masked, map, counts: session.counts };
   } finally {
     session.clear();
   }
 }
-function maskInput(source, json, terms) {
+function maskInput(source, json, terms, context) {
+  if (context !== undefined)
+    return maskWith((transform) => json ? transformSerializedJson(source, transform) : transform(source), terms, context);
   if (!json)
     return terms === undefined ? shield2(source) : shield2(source, { customTerms: terms });
   return maskWith((transform) => transformSerializedJson(source, transform), terms);
@@ -792,29 +863,29 @@ function transformJsonLines(raw, transform) {
   }).join(`
 `);
 }
-function maskFileText(text, extension, terms) {
+function maskFileText(text, extension, terms, context) {
   const format = formatOf(extension);
   if (format !== "text") {
     try {
       if (format === "json")
-        return { ...maskWith((transform) => transformSerializedJson(text, transform), terms), format };
+        return { ...maskWith((transform) => transformSerializedJson(text, transform), terms, context), format, fallback: false };
       if (format === "jsonl")
-        return { ...maskWith((transform) => transformJsonLines(text, transform), terms), format };
+        return { ...maskWith((transform) => transformJsonLines(text, transform), terms, context), format, fallback: false };
       const delimiter = format === "tsv" ? "\t" : csvDelimiter(text);
-      const result = maskWith((transform) => transformCsv(text, delimiter, transform), terms);
+      const result = maskWith((transform) => transformCsv(text, delimiter, transform), terms, context);
       const before = csvShape(text, delimiter), after = csvShape(result.masked, delimiter);
       if (before.length !== after.length || before.some((cells, row) => cells !== after[row])) {
         result.map.clear();
         throw new FileError("Table structure check failed.");
       }
-      return { ...result, format };
+      return { ...result, format, fallback: false };
     } catch (error) {
       if (error instanceof FileError)
         throw error;
     }
   }
   try {
-    return { ...maskWith((transform) => transform(text), terms), format: "text" };
+    return { ...maskWith((transform) => transform(text), terms, context), format: "text", fallback: format !== "text" };
   } catch (error) {
     if (error instanceof RangeError && error.message === "Placeholder limit exceeded.")
       throw new FileError("File has more than 10,000 distinct detected values.");
@@ -823,8 +894,8 @@ function maskFileText(text, extension, terms) {
 }
 
 // src/server.ts
-var VERSION = "0.2.5";
-var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, restored: 2000000, storedCharacters: 8000000 };
+var VERSION = "0.3.0";
+var LIMITS = { sessionTtlMs: 60 * 60 * 1000, sessions: 500, text: 1e6, restored: 2000000, storedCharacters: 8000000, reservedCharacters: 32768 };
 var MAX_RPC_CHARACTERS = LIMITS.text * 6 + 16384;
 
 class LimitError extends Error {
@@ -837,6 +908,7 @@ function remove(id) {
     clearTimeout(session.timer);
     storedCharacters -= session.size;
     session.map.clear();
+    session.reserved.clear();
     sessions.delete(id);
   }
 }
@@ -848,6 +920,18 @@ function prune() {
 function clearSessions() {
   for (const id of sessions.keys())
     remove(id);
+}
+var startupTerms = [];
+function configureTerms(terms) {
+  startupTerms = customTerms([...terms]) ?? [];
+}
+function parseTermsFile(content) {
+  const terms = [...new Set(content.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")))];
+  try {
+    return customTerms(terms) ?? [];
+  } catch {
+    throw new FileError("Terms file must hold at most 1,000 terms of 1–256 characters, one per line.");
+  }
 }
 var files = { root: undefined };
 function configureFiles(options) {
@@ -863,7 +947,8 @@ function text(value, field, max = LIMITS.text) {
   return value;
 }
 var PLACEHOLDER = /\[[A-Z_]+_\d+\]/g;
-function restoreBounded(value, map, budget, json) {
+function restoreBounded(source, map, budget, json) {
+  const value = fromSafe(source, (tag) => map.has(tag));
   let growth = 0;
   for (const match of value.matchAll(PLACEHOLDER)) {
     const original = map.get(match[0]);
@@ -873,23 +958,25 @@ function restoreBounded(value, map, budget, json) {
       throw new LimitError("Restored output exceeds the size limit.");
   }
   const restored = unshield(value, map);
-  budget.used += json ? JSON.stringify(restored).length - 2 - value.length : growth;
+  budget.used += json ? JSON.stringify(restored).length - 2 - source.length : growth + value.length - source.length;
   if (budget.used > LIMITS.restored)
     throw new LimitError("Restored output exceeds the size limit.");
   return restored;
 }
 var summary = (counts) => Object.entries(counts).map(([key, count]) => `${key}: ${count}`).join(", ") || "none";
-var termsSchema = { type: "array", maxItems: TERM_LIMITS.count, items: { type: "string", minLength: 1, maxLength: TERM_LIMITS.length }, description: "Optional extra literal terms for this call only, e.g. project code names or client names. They are added to the built-in detectors, never used instead of them; omit the field to use the built-in detectors alone. Up to 1000 terms of 1–256 UTF-16 code units each, matched as whole words, case-insensitively; no regular expressions. Matches are reported under the category TERM (placeholders [TERM_n] when masking); built-in detections take priority. The term list is not kept after the call." };
-var sessionNote = "The session_id is 32 hexadecimal characters, valid only in this local server process and expires at most 60 minutes after creation; it ends earlier when the process exits or when memory limits (500 sessions, 8,000,000 stored characters) evict the oldest session. Keep it unchanged to restore the placeholders.";
-var maskResult = "Returns one JSON object, identical in the text content and in structuredContent: `masked` (the input with every detected value replaced by a placeholder of the form [CATEGORY_n], e.g. [EMAIL_1] or [IBAN_1]; the same value receives the same placeholder within one call), `session_id` and `counts` (distinct masked values per category). The placeholder-to-original mapping is never returned.";
+var termsSchema = { type: "array", maxItems: TERM_LIMITS.count, items: { type: "string", minLength: 1, maxLength: TERM_LIMITS.length }, description: "Optional extra literal terms for this call only, e.g. project code names or client names. They are added to the built-in detectors, never used instead of them; omit the field to use the built-in detectors alone. Up to 1000 terms of 1–256 UTF-16 code units each, matched as whole words, case-insensitively; no regular expressions. Matches are reported under the category TERM (placeholders [TERM_n] when masking); built-in detections take priority. The term list is not kept after the call. Terms the operator loaded at server start (--terms-file) apply in addition; both lists together may hold at most 1000 terms." };
+var continueSchema = { type: "string", maxLength: 64, description: "Optional. The `session_id` of an earlier mask_text, mask_json or mask_file result of this server process. The call then continues that session instead of starting a new one: a value that was masked before keeps its placeholder, new values receive the next numbers, and the same session_id is returned. The 60-minute lifetime still counts from the first call and is not extended. An unknown, expired or cleared id returns the error `Unknown or expired session.`; no new session is started in its place. Omit the field to start a new session." };
+var styleSchema = { type: "string", enum: [...PLACEHOLDER_STYLES], description: "Optional placeholder form for this call. `tag` (default): [CATEGORY_n], e.g. [EMAIL_1]. `safe`: bracket-free placeholders for YAML, SQL, URLs or unquoted fields where square brackets change the meaning: PA_CATEGORY_00n, e.g. PA_IBAN_001, and PA_EMAIL_001@example.invalid for e-mail addresses (reserved, undeliverable domain). A placeholder that directly touches a letter, digit or underscore keeps the bracket form so that it stays restorable. Both forms are restored with the same session_id." };
+var sessionNote = "The session_id is 32 hexadecimal characters, valid only in this local server process and expires at most 60 minutes after creation; it ends earlier when the process exits, when clear_session is called for it or when memory limits (500 sessions, 8,000,000 stored characters) evict the oldest session. Keep it unchanged to restore the placeholders. Pass it as `session_id` to a later mask call to keep the same placeholders for the same values across calls; without it every call starts its own numbering.";
+var maskResult = 'Returns one JSON object, identical in the text content and in structuredContent: `masked` (the input with every detected value replaced by a placeholder of the form [CATEGORY_n], e.g. [EMAIL_1] or [IBAN_1]; the same value receives the same placeholder within one call and, when `session_id` is passed, within that session; `placeholder_style: "safe"` returns bracket-free placeholders instead), `session_id` and `counts` (distinct masked values of this call per category). The placeholder-to-original mapping is never returned.';
 var scanResult = "Returns the text `Detected: CATEGORY: n, …` (or `No known pattern found`) and structuredContent with `counts` (distinct detected values per category) and `clean` (true when nothing was detected). No placeholders, no session_id and no stored mapping, so there is nothing to restore.";
-var patternNote = "Detection is pattern-based (e-mail addresses, phone numbers, IBANs, card numbers, names after a title, database URLs, API keys, private keys and similar secrets): values that match no pattern stay unmasked, and this tool does not intercept anything automatically.";
+var patternNote = "Detection is pattern-based (e-mail addresses, phone numbers, IBANs, Swiss AHV numbers, card numbers, names after a title, database URLs, API keys, private keys and similar secrets): values that match no pattern stay unmasked, and this tool does not intercept anything automatically.";
 var pathSchema = { type: "string", minLength: 1, maxLength: FILE_LIMITS.path, description: "File path relative to the project directory the server was started with (--root), e.g. `data/customers.csv`. Paths outside it, symbolic links, directories, non-UTF-8 files and files above 1 MB are refused with an error; nothing is listed or written." };
 var TOOLS = [
   {
     name: "mask_text",
     description: `Replaces sensitive values in free-form text with reversible placeholders, entirely in this local process. Use it for prose, logs, code or .env-style text you already hold as a string and want to pass on without the original values. Use mask_json instead when the input is serialized JSON that must stay valid, mask_file (when offered) for a project file you have not read yet, and scan_text when you only need to know whether anything would be detected. ${patternNote} ${maskResult} Invisible characters are removed and full-width characters folded, so \`masked\` can differ slightly from the input outside the placeholders. Inputs above 1,000,000 characters and results that would exceed that size are refused with an error; split the text. ${sessionNote} Pass \`masked\` (or a model answer that still contains the placeholders) with the session_id to restore_text.`,
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to mask, at most 1,000,000 characters; an empty string is accepted. Only this text is processed and the package itself makes no network calls. The calling client may already have received the input." }, custom_terms: termsSchema }, required: ["text"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Plaintext to mask, at most 1,000,000 characters; an empty string is accepted. Only this text is processed and the package itself makes no network calls. The calling client may already have received the input." }, custom_terms: termsSchema, session_id: continueSchema, placeholder_style: styleSchema }, required: ["text"], additionalProperties: false },
     annotations: { title: "Mask text", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
@@ -900,22 +987,28 @@ var TOOLS = [
   },
   {
     name: "restore_text",
-    description: "Puts the original values back into text that contains placeholders from an earlier mask_text or mask_file call of this server process. Use it only when the caller is meant to see the originals again, typically for the final answer; use restore_json instead when the text is JSON, because only that tool escapes restored values so the JSON stays valid. Requires the session_id returned by the masking call. Returns the restored text as plain text content, without structuredContent. Placeholders unknown to the session are left unchanged; an unknown, expired or evicted session_id returns the error `Unknown or expired session.`, and output above 2,000,000 characters is refused. Nothing is modified and the session stays usable until it expires. WARNING: the output contains originals visible to the calling client and potentially its model. For exclusively local restoration, use the Shield library outside the model context.",
-    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Text containing [CATEGORY_n] placeholders from an earlier mask_text or mask_file result, e.g. the `masked` value or a model answer that reuses the placeholders; at most 1,000,000 characters." }, session_id: { type: "string", maxLength: 64, description: "The `session_id` from that masking result (32 hexadecimal characters), passed unchanged; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["text", "session_id"], additionalProperties: false },
+    description: "Puts the original values back into text that contains placeholders from an earlier mask_text or mask_file call of this server process. Use it only when the caller is meant to see the originals again, typically for the final answer; use restore_json instead when the text is JSON, because only that tool escapes restored values so the JSON stays valid. Requires the session_id returned by the masking call. Returns the restored text as plain text content, without structuredContent. Both placeholder forms are restored ([CATEGORY_n] and the bracket-free PA_CATEGORY_00n). Placeholders unknown to the session are left unchanged; an unknown, expired, cleared or evicted session_id returns the error `Unknown or expired session.`, and output above 2,000,000 characters is refused. Nothing is modified and the session stays usable until it expires or is cleared with clear_session. WARNING: the output contains originals visible to the calling client and potentially its model. For exclusively local restoration, use the Shield library outside the model context.",
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LIMITS.text, description: "Text containing placeholders ([CATEGORY_n] or PA_CATEGORY_00n) from an earlier mask_text or mask_file result, e.g. the `masked` value or a model answer that reuses the placeholders; at most 1,000,000 characters." }, session_id: { type: "string", maxLength: 64, description: "The `session_id` from that masking result (32 hexadecimal characters), passed unchanged; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["text", "session_id"], additionalProperties: false },
     annotations: { title: "Restore originals", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  },
+  {
+    name: "clear_session",
+    description: "Removes one masking session from this local server process immediately: its placeholder-to-original mapping is dropped and its expiry timer cancelled. Use it when the work that needed restoration is finished, so that originals are not held for the rest of the 60 minutes; call restore_text or restore_json first if the originals are still needed, because afterwards the placeholders of that session can no longer be restored. Returns the text `Session cleared.` or `Unknown or expired session; nothing to clear.` and structuredContent with `cleared` (true or false); never a value or a placeholder. Other sessions are not affected and no file is touched. Dropping the references does not guarantee physical memory erasure in JavaScript.",
+    inputSchema: { type: "object", properties: { session_id: { type: "string", maxLength: 64, description: "The `session_id` of the masking session to remove (32 hexadecimal characters), passed unchanged." } }, required: ["session_id"], additionalProperties: false },
+    annotations: { title: "Clear a masking session", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
   }
 ];
 var JSON_TOOLS = [
   {
     name: "mask_json",
     description: `Replaces sensitive values inside the string values of a serialized JSON document with reversible placeholders, entirely in this local process, and returns JSON with the same structure. Use it for API payloads, tool arguments or records that must remain valid JSON; use mask_text for anything that is not JSON, mask_file (when offered) for a .json or .jsonl project file, and scan_json when you only need counts. Keys, numbers, booleans, whitespace and nesting stay byte-for-byte unchanged and are therefore not protected: do not rely on it for secrets in keys or numbers. ${patternNote} ${maskResult} Here \`masked\` is itself a serialized JSON string. Invalid JSON, more than 64 nesting levels, more than 50,000 strings or more than 1,000,000 characters are refused with an error. ${sessionNote} Restore with restore_json so that restored values are escaped correctly.`,
-    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: 'The JSON document as one serialized string (e.g. `{"email":"a@example.com"}`), not a JSON object; at most 1,000,000 characters. Only string values are masked. Do not place secrets in keys or numbers.' }, custom_terms: termsSchema }, required: ["json"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: 'The JSON document as one serialized string (e.g. `{"email":"a@example.com"}`), not a JSON object; at most 1,000,000 characters. Only string values are masked. Do not place secrets in keys or numbers.' }, custom_terms: termsSchema, session_id: continueSchema, placeholder_style: styleSchema }, required: ["json"], additionalProperties: false },
     annotations: { title: "Mask JSON values", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "restore_json",
-    description: "Puts the original values back into serialized JSON whose string values contain placeholders from an earlier mask_json (or JSON mask_file) call of this server process, escaping each restored value so the result stays valid JSON. Use it only when the caller is meant to see the originals again; use restore_text for anything that is not JSON. Requires the session_id returned by the masking call. Returns the restored JSON as plain text content, without structuredContent; keys, numbers and structure are unchanged. Placeholders unknown to the session are left unchanged; invalid JSON is refused, an unknown, expired or evicted session_id returns the error `Unknown or expired session.`, and output above 2,000,000 characters is refused. Nothing is modified and the session stays usable until it expires. WARNING: originals become visible to the calling client and potentially its model.",
-    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Valid serialized JSON, as one string, whose string values contain [CATEGORY_n] placeholders; at most 1,000,000 characters. Keys and numbers stay unchanged." }, session_id: { type: "string", maxLength: 64, description: "The `session_id` from the masking result (32 hexadecimal characters), passed unchanged; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["json", "session_id"], additionalProperties: false },
+    description: "Puts the original values back into serialized JSON whose string values contain placeholders from an earlier mask_json (or JSON mask_file) call of this server process, escaping each restored value so the result stays valid JSON. Use it only when the caller is meant to see the originals again; use restore_text for anything that is not JSON. Requires the session_id returned by the masking call. Returns the restored JSON as plain text content, without structuredContent; keys, numbers and structure are unchanged. Both placeholder forms are restored ([CATEGORY_n] and the bracket-free PA_CATEGORY_00n). Placeholders unknown to the session are left unchanged; invalid JSON is refused, an unknown, expired, cleared or evicted session_id returns the error `Unknown or expired session.`, and output above 2,000,000 characters is refused. Nothing is modified and the session stays usable until it expires or is cleared with clear_session. WARNING: originals become visible to the calling client and potentially its model.",
+    inputSchema: { type: "object", properties: { json: { type: "string", maxLength: LIMITS.text, description: "Valid serialized JSON, as one string, whose string values contain placeholders ([CATEGORY_n] or PA_CATEGORY_00n); at most 1,000,000 characters. Keys and numbers stay unchanged." }, session_id: { type: "string", maxLength: 64, description: "The `session_id` from the masking result (32 hexadecimal characters), passed unchanged; valid only in the local process, expires at most 60 minutes after creation." } }, required: ["json", "session_id"], additionalProperties: false },
     annotations: { title: "Restore JSON originals", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
@@ -928,13 +1021,13 @@ var JSON_TOOLS = [
 var FILE_TOOLS = [
   {
     name: "mask_file",
-    description: `Reads one local UTF-8 text file inside the server's project directory and returns its content with sensitive values replaced by reversible placeholders; the file is never modified and originals are not returned. Use it instead of reading the file directly when its content should reach you only in masked form; use mask_text or mask_json for content you already hold as a string, and scan_file when you only need counts. CSV/TSV cells and JSON or JSON Lines string values are masked individually so that columns, keys and numbers keep their structure; other files, and files that do not parse in the format of their extension, are masked as plain text. ${patternNote} Undetected values in the file therefore reach the caller unmasked. ${maskResult} The object also carries \`format\` (\`text\`, \`csv\`, \`tsv\`, \`json\` or \`jsonl\`, as actually applied), \`bytes\` and \`lines\`. ${sessionNote} Restore with restore_json when \`format\` is \`json\`, otherwise with restore_text.`,
-    inputSchema: { type: "object", properties: { path: pathSchema, custom_terms: termsSchema }, required: ["path"], additionalProperties: false },
+    description: `Reads one local UTF-8 text file inside the server's project directory and returns its content with sensitive values replaced by reversible placeholders; the file is never modified and originals are not returned. Use it instead of reading the file directly when its content should reach you only in masked form; use mask_text or mask_json for content you already hold as a string, and scan_file when you only need counts. CSV/TSV cells and JSON or JSON Lines string values are masked individually so that columns, keys and numbers keep their structure; other files, and files that do not parse in the format of their extension, are masked as plain text; in that second case the result also carries \`format_fallback: true\`, which means the structure the extension suggests was not kept. ${patternNote} Undetected values in the file therefore reach the caller unmasked. ${maskResult} The object also carries \`format\` (\`text\`, \`csv\`, \`tsv\`, \`json\` or \`jsonl\`, as actually applied), \`bytes\` and \`lines\`. ${sessionNote} Restore with restore_json when \`format\` is \`json\`, otherwise with restore_text.`,
+    inputSchema: { type: "object", properties: { path: pathSchema, custom_terms: termsSchema, session_id: continueSchema, placeholder_style: styleSchema }, required: ["path"], additionalProperties: false },
     annotations: { title: "Mask a project file", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "scan_file",
-    description: `Reads one local UTF-8 text file inside the server's project directory and reports only how many sensitive values were found per category, never file content or matched values; the file is never modified. Use it to check a file before reading or sharing it; use mask_file when you need the masked content, and scan_text or scan_json for content you already hold as a string. ${scanResult} structuredContent also carries \`format\` (\`text\`, \`csv\`, \`tsv\`, \`json\` or \`jsonl\`), \`bytes\` and \`lines\`. ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the file is free of secrets.`,
+    description: `Reads one local UTF-8 text file inside the server's project directory and reports only how many sensitive values were found per category, never file content or matched values; the file is never modified. Use it to check a file before reading or sharing it; use mask_file when you need the masked content, and scan_text or scan_json for content you already hold as a string. ${scanResult} structuredContent also carries \`format\` (\`text\`, \`csv\`, \`tsv\`, \`json\` or \`jsonl\`), \`bytes\` and \`lines\`, plus \`format_fallback: true\` when the file did not parse in the format of its extension and was read as plain text. ${patternNote} \`clean: true\` therefore means no known pattern matched, not that the file is free of secrets.`,
     inputSchema: { type: "object", properties: { path: pathSchema, custom_terms: termsSchema }, required: ["path"], additionalProperties: false },
     annotations: { title: "Scan a project file", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
@@ -956,12 +1049,20 @@ var SPECS = {
 };
 function callTool(name, input) {
   prune();
+  if (name === "clear_session") {
+    const id = object(input) && Object.keys(input).every((key) => key === "session_id") ? input["session_id"] : undefined;
+    if (typeof id !== "string" || id.length > 64)
+      return failure("Invalid tool arguments.");
+    const cleared = sessions.has(id);
+    remove(id);
+    return { content: [{ type: "text", text: cleared ? "Session cleared." : "Unknown or expired session; nothing to clear." }], structuredContent: { cleared } };
+  }
   const spec = Object.hasOwn(SPECS, name) ? SPECS[name] : undefined;
   const root = files.root;
   if (!spec || spec.field === "path" && root === undefined)
     return failure("Unknown tool.");
   const { field, mode } = spec;
-  const fields = mode === "restore" ? [field, "session_id"] : [field, "custom_terms"];
+  const fields = mode === "restore" ? [field, "session_id"] : mode === "mask" ? [field, "custom_terms", "session_id", "placeholder_style"] : [field, "custom_terms"];
   if (!object(input) || Object.keys(input).some((key) => !fields.includes(key)))
     return failure("Invalid tool arguments.");
   try {
@@ -974,18 +1075,33 @@ function callTool(name, input) {
       const restored = field === "json" ? transformSerializedJson(source, (value) => restoreBounded(value, session.map, budget, true)) : restoreBounded(source, session.map, budget, false);
       return { content: [{ type: "text", text: restored }] };
     }
-    const terms = customTerms(input["custom_terms"]);
+    const own = customTerms(input["custom_terms"]);
+    if (startupTerms.length + (own?.length ?? 0) > TERM_LIMITS.count)
+      throw new LimitError("Terms loaded at start and custom_terms together exceed 1,000 terms.");
+    const terms = startupTerms.length === 0 ? own : [...startupTerms, ...own ?? []];
+    const continued = mode === "mask" && input["session_id"] !== undefined ? text(input["session_id"], "session_id", 64) : undefined;
+    const existing = continued === undefined ? undefined : sessions.get(continued);
+    if (continued !== undefined && existing === undefined)
+      return failure("Unknown or expired session.");
+    const style = mode === "mask" && input["placeholder_style"] !== undefined ? input["placeholder_style"] : "tag";
+    if (style !== "tag" && style !== "safe")
+      throw new Error("Invalid field: placeholder_style.");
+    const file = field === "path" && root !== undefined ? readWorkspaceFile(root, source) : undefined;
+    const content = file === undefined ? source : file.text;
+    const literals = mode === "mask" ? placeholderLiterals(content, (tag) => existing?.map.has(tag) ?? false) : [];
+    const fresh = literals.filter((tag) => !(existing?.reserved.has(tag) ?? false));
+    const kind = style;
+    const context = existing !== undefined || kind === "safe" || literals.length > 0 ? { ...existing === undefined ? {} : { seed: existing.map }, reserved: [...existing?.reserved ?? [], ...fresh], style: kind } : undefined;
     let result;
     let details;
-    if (field === "path" && root !== undefined) {
-      const file = readWorkspaceFile(root, source);
-      const masked = maskFileText(file.text, file.extension, terms);
+    if (file !== undefined) {
+      const masked = maskFileText(file.text, file.extension, terms, context);
       result = masked;
-      details = { format: masked.format, bytes: file.bytes, lines: file.text === "" ? 0 : file.text.split(`
+      details = { format: masked.format, ...masked.fallback ? { format_fallback: true } : {}, bytes: file.bytes, lines: file.text === "" ? 0 : file.text.split(`
 `).length - (file.text.endsWith(`
 `) ? 1 : 0) };
     } else
-      result = maskInput(source, field === "json", terms);
+      result = maskInput(source, field === "json", terms, context);
     if (mode === "scan") {
       result.map.clear();
       return { content: [{ type: "text", text: Object.keys(result.counts).length === 0 ? "No known pattern found" : `Detected: ${summary(result.counts)}` }], structuredContent: { counts: result.counts, clean: Object.keys(result.counts).length === 0, ...details } };
@@ -994,22 +1110,49 @@ function callTool(name, input) {
       result.map.clear();
       throw new LimitError("Masked output exceeds the size limit; split the input.");
     }
-    const size = [...result.map].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
-    while (sessions.size >= LIMITS.sessions || storedCharacters + size > LIMITS.storedCharacters) {
-      const oldest = sessions.keys().next().value;
-      if (oldest === undefined)
+    const added = [...result.map].filter(([key]) => !(existing?.map.has(key) ?? false));
+    const reservedSize = fresh.reduce((sum, tag) => sum + tag.length, 0);
+    const held = [...existing?.reserved ?? []].reduce((sum, tag) => sum + tag.length, 0);
+    if (held + reservedSize > LIMITS.reservedCharacters) {
+      result.map.clear();
+      throw new LimitError("Input holds too much placeholder-like text for one session; split it or start a new session.");
+    }
+    const size = added.reduce((sum, [key, value]) => sum + key.length + value.length, 0) + reservedSize;
+    if ((existing?.size ?? 0) + size > LIMITS.storedCharacters) {
+      result.map.clear();
+      return failure("Local memory limit reached.");
+    }
+    while (existing === undefined && sessions.size >= LIMITS.sessions || storedCharacters + size > LIMITS.storedCharacters) {
+      const oldest = [...sessions.keys()].find((id) => id !== continued);
+      if (oldest === undefined) {
+        result.map.clear();
         return failure("Local memory limit reached.");
+      }
       remove(oldest);
     }
-    const id = randomBytes(16).toString("hex");
-    const timer = setTimeout(() => remove(id), LIMITS.sessionTtlMs);
-    if (typeof timer === "object")
-      timer.unref();
-    sessions.set(id, { map: result.map, expires: Date.now() + LIMITS.sessionTtlMs, size, timer });
+    let id;
+    if (existing !== undefined && continued !== undefined) {
+      id = continued;
+      for (const [key, value] of added)
+        existing.map.set(key, value);
+      for (const tag of fresh)
+        existing.reserved.add(tag);
+      existing.size += size;
+      result.map.clear();
+    } else {
+      id = randomBytes(16).toString("hex");
+      const created = id;
+      const timer = setTimeout(() => remove(created), LIMITS.sessionTtlMs);
+      if (typeof timer === "object")
+        timer.unref();
+      sessions.set(id, { map: result.map, reserved: new Set(fresh), expires: Date.now() + LIMITS.sessionTtlMs, size, timer });
+    }
     storedCharacters += size;
     const structuredContent = { masked: result.masked, session_id: id, counts: result.counts, ...details };
     return { content: [{ type: "text", text: JSON.stringify(structuredContent) }], structuredContent };
   } catch (error) {
+    if (error instanceof RangeError && error.message === "Placeholder limit exceeded.")
+      return failure("More than 10,000 distinct values in one session; clear it or start a new session.");
     return failure(error instanceof FileError || error instanceof LimitError ? error.message : "Invalid input or local processing failed.");
   }
 }
@@ -1026,7 +1169,7 @@ function handle(input) {
     case "initialize": {
       const requested = params["protocolVersion"];
       const versions = ["2024-11-05", "2025-03-26", "2025-06-18"];
-      return ok({ protocolVersion: typeof requested === "string" && versions.includes(requested) ? requested : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "promptaudit", title: "PromptAudit Shield", version: VERSION }, instructions: (files.root !== undefined ? "Only explicitly supplied text, JSON or named project files are masked; no automatic interception. File tools read inside the server's project directory only and never modify files. Choose by input: *_text for free-form text, *_json for serialized JSON that must stay valid, *_file for a named project file. " : "Only explicitly supplied text or JSON is masked; no automatic interception and no file access. Choose by input: *_text for free-form text, *_json for serialized JSON that must stay valid. ") + "scan_* tools only count detections; mask_* tools return placeholders such as [EMAIL_1] plus a session_id; restore_* tools need that session_id. restore_text and restore_json return originals to the calling client. Sessions expire within 60 minutes after creation or earlier on memory eviction." });
+      return ok({ protocolVersion: typeof requested === "string" && versions.includes(requested) ? requested : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "promptaudit", title: "PromptAudit Shield", version: VERSION }, instructions: (files.root !== undefined ? "Only explicitly supplied text, JSON or named project files are masked; no automatic interception. File tools read inside the server's project directory only and never modify files. Choose by input: *_text for free-form text, *_json for serialized JSON that must stay valid, *_file for a named project file. " : "Only explicitly supplied text or JSON is masked; no automatic interception and no file access. Choose by input: *_text for free-form text, *_json for serialized JSON that must stay valid. ") + "scan_* tools only count detections; mask_* tools return placeholders such as [EMAIL_1] plus a session_id; restore_* tools need that session_id. Pass the session_id to a later mask_* call to keep the same placeholders across calls; placeholder_style 'safe' returns bracket-free placeholders. restore_text and restore_json return originals to the calling client. Sessions expire within 60 minutes after creation, earlier on memory eviction, or at once with clear_session." });
     }
     case "ping":
       return ok({});
@@ -1058,7 +1201,7 @@ class SetupError extends Error {
   }
 }
 var CLIENTS = ["claude", "cursor", "windsurf"];
-var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.2.5"] };
+var SERVER_CONFIG = { command: "npx", args: ["-y", "@promptaudit/mcp@0.3.0"] };
 var MAX_CONFIG_BYTES = 1e6;
 function configPath(client, env) {
   if (client === "cursor")
@@ -1410,8 +1553,10 @@ var HELP = `promptaudit-mcp ${VERSION} — local masking of personal data and se
 
 Usage:
   promptaudit-mcp                     start the MCP server over stdio
-  promptaudit-mcp serve [--root <directory>] [--no-files]
-                                      file tools exist only with --root and read below it
+  promptaudit-mcp serve [--root <directory>] [--no-files] [--terms-file <path>]
+                                      file tools exist only with --root and read below it;
+                                      --terms-file needs --root and names a text file below it
+                                      (one term per line), applied to every mask and scan call
   promptaudit-mcp mask [file]         output masked text (stdin if no file is supplied)
   promptaudit-mcp scan [path]         scan stdin, a file or directory; categories only
   promptaudit-mcp scan --staged       inspect full staged changed files, not working copies
@@ -1554,18 +1699,25 @@ function main() {
     }
     return;
   }
-  if (command === undefined || command === "serve" || command === "--root" || command === "--no-files") {
+  if (command === undefined || command === "serve" || command === "--root" || command === "--no-files" || command === "--terms-file") {
     const options = command === "serve" || command === undefined ? args : [command, ...args];
-    let root, enabled = true;
+    let root, enabled = true, termsFile;
     for (let i = 0;i < options.length; i++) {
       if (options[i] === "--no-files")
         enabled = false;
       else if (options[i] === "--root" && options[i + 1] !== undefined && root === undefined)
         root = options[++i];
+      else if (options[i] === "--terms-file" && options[i + 1] !== undefined && termsFile === undefined)
+        termsFile = options[++i];
       else
         throw new Error("Unknown server option.");
     }
     configureFiles({ enabled, ...root === undefined ? {} : { root } });
+    if (termsFile !== undefined) {
+      if (root === undefined)
+        throw new Error("--terms-file needs --root.");
+      configureTerms(parseTermsFile(readWorkspaceFile(workspaceRoot(root), termsFile).text));
+    }
     serve();
     return;
   }

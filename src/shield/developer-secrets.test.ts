@@ -24,6 +24,30 @@ describe("Lokale Entwicklergeheimnisse", () => {
     expect(unshield(result.masked, result.map)).toBe(source);
     expect(result.counts.SECRET).toBe(4);
   });
+  test("mehrzeilige Werte in Anführungszeichen verschwinden vollständig", () => {
+    for (const q of ['"', "'"]) {
+      const source = `SERVICE_TOKEN=${q}fictional-line-one\nfictional-line-two\nfictional-line-three${q}\nPORT=8080`;
+      const result = shield(source);
+      expect(result.masked).toBe(`SERVICE_TOKEN=${q}[SECRET_1]${q}\nPORT=8080`);
+      expect(unshield(result.masked, result.map)).toBe(source);
+    }
+  });
+  test("maskierte Anführungszeichen beenden einen mehrzeiligen Wert nicht", () => {
+    const source = 'CLIENT_SECRET="fictional-a\\"b\nfictional-c"\nPORT=8080';
+    const result = shield(source);
+    expect(result.masked).toBe('CLIENT_SECRET="[SECRET_1]"\nPORT=8080');
+    expect(unshield(result.masked, result.map)).toBe(source);
+  });
+  test("einzeilige Werte lassen die folgende Zeile unberührt", () => {
+    const source = 'DB_PASSWORD="fictional-pass"\nNOTE="plain text"\nPORT=8080';
+    const result = shield(source);
+    expect(result.masked).toBe('DB_PASSWORD="[SECRET_1]"\nNOTE="plain text"\nPORT=8080');
+  });
+  test("ohne schliessendes Anführungszeichen wird nur die erste Zeile verdeckt", () => {
+    const source = 'SERVICE_TOKEN="fictional-open\nfictional-rest\nPORT=8080';
+    const result = shield(source);
+    expect(result.masked).toBe('SERVICE_TOKEN="[SECRET_1]\nfictional-rest\nPORT=8080');
+  });
   test("Bearer-Werte werden ohne Rückgabe des Werts erkannt", () => {
     const source = "Authorization: Bearer fictional-token.12345678";
     const result = shield(source);

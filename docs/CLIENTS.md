@@ -6,13 +6,13 @@ These are documented configurations, not verified installations in every client.
 
 This is a local **stdio** server. It processes only explicitly supplied input. It does not automatically intercept other tools or prompts. Restore tools return originals to the client, which may forward them to a model. Use fictional values for checks.
 
-**0.2.5 is published on npm** and its artifact was read back on 30 December 2026. The separate official MCP Registry submission succeeded on 30 December 2026; API read-back confirmed 0.2.5 as active and latest ([RELEASE.md](../RELEASE.md)). Directory/staged scans and local pre-commit installation are included since 0.1.4; `scan_json` and the opt-in file tools since 0.2.0. This does not establish installed-client compatibility. `npx` may download packages; the server itself makes no network calls.
+**This guide targets the owner-approved 0.3.0 release candidate.** npm publication and Registry inclusion require separate verified read-backs ([RELEASE.md](../RELEASE.md)). The previously published 0.2.5 artifact and Registry listing were verified on 30 December 2026; that evidence is not a 0.3.0 publication claim. Directory/staged scans and local pre-commit installation are included since 0.1.4; `scan_json` and the opt-in file tools since 0.2.0. This does not establish installed-client compatibility. `npx` may download packages; the server itself makes no network calls.
 
 ## Claude Desktop
 
 An owner-provided Windows screenshot on 4 December 2026 shows a successful fictional email mask/restore round trip after restarting with `@latest`. The running package version is not visible. Names without recognised titles and company names remained unmasked; custom-term masking was not exercised. This is one observed flow, not full client validation.
 
-Existing setup profile: `npx @promptaudit/mcp@0.2.5 init --client claude` previews changes; add `--write` only after inspecting them. Preserve existing servers and do not replace unrelated configuration. Paths and fictional setup fixtures are described in README.md.
+Existing setup profile: `npx @promptaudit/mcp@0.3.0 init --client claude` previews changes; add `--write` only after inspecting them. Preserve existing servers and do not replace unrelated configuration. Paths and fictional setup fixtures are described in README.md.
 
 The MCPB prepared by this repository is a local distribution candidate, not an approved marketplace listing or a tested desktop installation. See [Claude's local MCP documentation](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
 
@@ -21,14 +21,14 @@ The MCPB prepared by this repository is a local distribution candidate, not an a
 `init --client claude` configures the Desktop profile, not Claude Code. Following the [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp):
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.5
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.3.0
 ```
 
 Review `.mcp.json` and obtain workspace approval where required. Preserve existing servers. This syntax has been checked against vendor documentation; a real installed Claude Code session remains unverified here. Client `Read` deny rules are not an OS sandbox and do not establish coverage of Bash or other tools. See [enterprise review](ENTERPRISE.md) for the pre-model and restoration boundaries.
 
 ## Cursor
 
-The [current MCP documentation](https://cursor.com/docs/mcp) supports local stdio servers and `mcp.json`. The existing profile targets `~/.cursor/mcp.json`; preview with `npx @promptaudit/mcp@0.2.5 init --client cursor` before any explicit write.
+The [current MCP documentation](https://cursor.com/docs/mcp) supports local stdio servers and `mcp.json`. The existing profile targets `~/.cursor/mcp.json`; preview with `npx @promptaudit/mcp@0.3.0 init --client cursor` before any explicit write.
 
 For manual setup, merge this entry into existing `mcpServers`; do not overwrite the file:
 
@@ -37,13 +37,13 @@ For manual setup, merge this entry into existing `mcpServers`; do not overwrite 
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.5"]
+      "args": ["-y", "@promptaudit/mcp@0.3.0"]
     }
   }
 }
 ```
 
-Check the client status and the tool list (six tools; eight when the server is started with `--root <directory>`) before using fictional inputs. Configuration documentation is not evidence that the current installed client was exercised.
+Check the client status and the tool list (seven tools; nine when the server is started with `--root <directory>`) before using fictional inputs. Configuration documentation is not evidence that the current installed client was exercised.
 
 ## Windsurf legacy profile
 
@@ -61,14 +61,14 @@ Merge an entry into the existing object without replacing other entries:
     "promptaudit": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.5"],
+      "args": ["-y", "@promptaudit/mcp@0.3.0"],
       "tools": ["*"]
     }
   }
 }
 ```
 
-The same reference describes `.vscode/mcp.json` and the profile `mcp.json` with a top-level `servers` object as a deprecated format; do not mix the two shapes in one file. `"tools": ["*"]` offers all six tools (eight with `--root <directory>`) and does not bypass the client's tool approvals. Real VS Code tool calls are not yet verified here. Do not configure a remote masking URL.
+The same reference describes `.vscode/mcp.json` and the profile `mcp.json` with a top-level `servers` object as a deprecated format; do not mix the two shapes in one file. `"tools": ["*"]` offers all seven tools (nine with `--root <directory>`) and does not bypass the client's tool approvals. Real VS Code tool calls are not yet verified here. Do not configure a remote masking URL.
 
 ## Zed — manual configuration only
 
@@ -81,7 +81,7 @@ Merge an entry into existing settings without replacing other entries:
   "context_servers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.5"],
+      "args": ["-y", "@promptaudit/mcp@0.3.0"],
       "env": {}
     }
   }

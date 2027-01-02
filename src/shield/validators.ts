@@ -63,6 +63,15 @@ export function isValidAbaRouting(raw: string): boolean {
   return sum % 10 === 0;
 }
 
+/** Swiss AHV/AVS number: 13 digits starting with 756, last digit is the EAN-13 check digit. */
+export function isValidAhv(raw: string): boolean {
+  const d = raw.replace(/[. ]/g, "");
+  if (!/^756\d{10}$/.test(d)) return false;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(d[i]) * (i % 2 === 0 ? 1 : 3);
+  return (10 - (sum % 10)) % 10 === Number(d[12]);
+}
+
 export const GLOBAL_RULES: readonly GlobalRule[] = [
   { label: "IBAN", pattern: /\b[A-Z]{2}[ \t-]*\d{2}(?:[ \t-]*[0-9A-Z]){11,30}\b/g, validate: isValidIban },
   { label: "KREDITKARTE", pattern: /(?<![\d-])\d(?:[ \t-]?\d){12,18}(?![\d-])/g, validate: isCardNumber },
