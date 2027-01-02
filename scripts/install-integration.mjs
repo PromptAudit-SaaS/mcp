@@ -393,7 +393,7 @@ function finish() {
   console.log(`\n${NAME} ${version} · ${summary.platform} ${summary.release} · Node ${summary.node}: ${summary.passed} passed, ${summary.failed} failed, ${summary.skipped} skipped, ${summary.informational} informational`);
   if (reportFile) writeFileSync(reportFile, JSON.stringify(summary, null, 2) + "\n");
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const rows = results.map((result) => `| ${result.status} | ${result.name} | ${result.detail.replace(/\|/g, "\\|").replace(/\r?\n/g, " ")} |`).join("\n");
+    const rows = results.map((result) => `| ${result.status} | ${result.name} | ${result.detail.replaceAll("\\", "\\\\").replaceAll("|", "\\|").replace(/\r?\n/g, " ")} |`).join("\n");
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${NAME} ${version} (${summary.source}) — ${summary.platform} ${summary.release} ${summary.arch}, Node ${summary.node}\n\n${summary.passed} passed, ${summary.failed} failed, ${summary.skipped} skipped, ${summary.informational} informational\n\n| Result | Check | Detail |\n|---|---|---|\n${rows}\n\n`);
   }
   process.exit(summary.failed > 0 ? 1 : 0);
