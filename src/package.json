@@ -1,0 +1,38 @@
+{
+  "name": "@promptaudit/shield",
+  "version": "0.3.0",
+  "description": "Local, reversible masking of personal data and API keys in text, chat messages and JSON before they reach an LLM. Zero runtime dependencies, no network calls.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md", "SUPPORT.md", "CODE_OF_CONDUCT.md"],
+  "sideEffects": false,
+  "keywords": ["ai-guardrails", "pii-masking", "data-masking", "secret-protection", "llm-security", "agent-safety", "redaction", "privacy", "llm", "openai", "anthropic", "json", "zero-dependency", "typescript"],
+  "homepage": "https://promptaudit.ch/shield",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PromptAudit-SaaS/shield.git"
+  },
+  "scripts": {
+    "build": "rm -rf dist && bun build src/index.ts --outfile dist/index.js --format esm --target browser && bun build src/index.ts --outfile dist/index.cjs --format cjs --target node && bunx --package @typescript/native-preview@7.0.0-dev.20260707.2 tsgo -p tsconfig.build.json && bun scripts/fix-declarations.ts",
+    "typecheck": "bunx --package @typescript/native-preview@7.0.0-dev.20260707.2 tsgo -p tsconfig.json --noEmit",
+    "bench": "bun scripts/bench.ts",
+    "test": "bun test",
+    "prepublishOnly": "bun run build && bun test src"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "openai": "7.82.1",
+    "bun-types": "1.5.0",
+    "@types/node": "26.6.12"
+  }
+}

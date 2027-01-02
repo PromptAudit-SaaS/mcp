@@ -1,5 +1,11 @@
 # Consolidated release checklist
 
+## 0.3.0 owner-approved release preparation — 2 January 2027
+
+The owner approved publication of both MCP and Shield. Version, runtime, installer pin and Registry descriptor are aligned to 0.3.0. This is preparation, not publication evidence. Added: optional `session_id`, `clear_session`, `placeholder_style: "safe"`, `format_fallback`, `--terms-file`, Swiss AHV check-digit validation and four additional API-key formats through vendored Shield. Seven tools by default, nine with `--root`. No YAML or `.env` parser, network calls or runtime dependencies added.
+
+Release gates: standalone Node 22/24 CI including all real Git fixtures, strict types, unsuppressed dependency audit, actual tarball inspection; then GitHub release/npm trusted publishing, downloaded-artifact verification and separate matching Registry submission/read-back. Installed AI clients, Windows and macOS remain untested.
+
 ## 0.2.5 publication evidence — 30 December 2026
 
 Owner approval in chat, 30 December 2026: publish the prepared version. Names are masked after a title in several languages (for example Herr, Frau, Madame, Monsieur, Signora, Señor, Senhora, Mevrouw) and not only after English titles; only the name is masked, the list is not exhaustive and names without a title remain unmasked. The README adds manual entries for VS Code and Zed taken from the vendors' documentation, and package and Registry texts name API keys, emails, IBAN and Claude Code. Tools, limits, JSON fields, exit codes and runtime dependencies are unchanged. The vendored Shield source carries the new name rule; Shield itself was not republished and remains 0.2.3 on npm.

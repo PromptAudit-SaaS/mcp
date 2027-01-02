@@ -20,7 +20,7 @@ function run(args: string[], input = "", env: NodeJS.ProcessEnv = process.env) {
 
 describe("CLI im echten Node-Prozess", () => {
   test("Version und Statuscodes 0/1/2 mit fiktiven Daten", () => {
-    expect(run(["--version"]).stdout.trim()).toBe("0.2.5");
+    expect(run(["--version"]).stdout.trim()).toBe("0.3.0");
     expect(run(["scan"], "Hallo Welt").status).toBe(0);
     const scan = run(["scan"], "jane@example.com");
     expect(scan.status).toBe(1);
@@ -98,7 +98,7 @@ describe("CLI im echten Node-Prozess", () => {
     expect(readdirSync(cursor)).toEqual(["mcp.json"]);
     expect(run(["init", "--client", "cursor", "--write"], "", env).status).toBe(0);
     expect(JSON.parse(readFileSync(file, "utf8"))).toHaveProperty("mcpServers.existing.command", "local");
-    expect(JSON.parse(readFileSync(file, "utf8"))).toHaveProperty("mcpServers.promptaudit.args", ["-y", "@promptaudit/mcp@0.2.5"]);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toHaveProperty("mcpServers.promptaudit.args", ["-y", "@promptaudit/mcp@0.3.0"]);
     const backup = readdirSync(cursor).find((name) => name.includes("backup"));
     if (!backup) throw new Error("Sicherung fehlt");
     expect(readFileSync(join(cursor, backup), "utf8")).toBe(original);
@@ -143,7 +143,7 @@ describe("CLI im echten Node-Prozess", () => {
       });
     };
     try {
-      expect(await request(1, "initialize", { protocolVersion: "2025-06-18" })).toHaveProperty("result.serverInfo.version", "0.2.5");
+      expect(await request(1, "initialize", { protocolVersion: "2025-06-18" })).toHaveProperty("result.serverInfo.version", "0.3.0");
       const listing = await request(2, "tools/list");
       expect(listing).toHaveProperty("result.tools");
       const masked = await request(3, "tools/call", { name: "mask_text", arguments: { text: "jane@example.com" } });
@@ -198,7 +198,7 @@ describe("file tools in the real Node process", () => {
     expect(readFileSync(join(project, "customers.csv"), "utf8")).toBe("id,mail,note\n1,jane@example.com,keep\n");
   });
   test("without --root there are no file tools, even when started inside a project directory", () => {
-    const names = ["mask_text", "scan_text", "restore_text", "mask_json", "restore_json", "scan_json"];
+    const names = ["mask_text", "scan_text", "restore_text", "clear_session", "mask_json", "restore_json", "scan_json"];
     const unknown = { isError: true, content: [{ type: "text", text: "Unknown tool." }] };
     for (const args of [[], ["serve"], ["--no-files"]]) {
       const { status, replies, stdout } = serve(args, [list, call(1, "mask_file", "customers.csv"), call(2, "scan_file", "customers.csv"), JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "mask_text", arguments: { text: "x" } } })], project);
@@ -210,15 +210,41 @@ describe("file tools in the real Node process", () => {
       expect(stdout).not.toContain("jane@example.com");
     }
   });
+  test("--terms-file is read once below --root and applied to every call; without --root, outside it or missing it stops the start", () => {
+    writeFileSync(join(project, "terms.txt"), "# project names\nOrion\n");
+    const tool = (id: number, name: string, args: Record<string, unknown>) => JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } });
+    for (const args of [["--root", project, "--terms-file", "terms.txt"], ["serve", "--terms-file", "terms.txt", "--root", project, "--no-files"]]) {
+      const { status, replies } = serve(args, [tool(1, "mask_text", { text: "Project Orion" }), tool(2, "scan_text", { text: "orion" })], folder);
+      expect(status).toBe(0);
+      expect(replies[0]?.result?.structuredContent).toMatchObject({ masked: "Project [TERM_1]", counts: { TERM: 1 } });
+      expect(replies[1]?.result?.structuredContent).toEqual({ counts: { TERM: 1 }, clean: false });
+    }
+    for (const args of [["--terms-file", "terms.txt"], ["--root", project, "--terms-file", "../outside.txt"], ["--root", project, "--terms-file", "missing.txt"], ["--root", project, "--terms-file"], ["--root", project, "--terms-file", "terms.txt", "--terms-file", "terms.txt"]]) {
+      const result = serve(args, [list], project);
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe("");
+    }
+  });
+  test("one stdio process: continue a session, bracket-free placeholders, clear it", () => {
+    const tool = (id: number, name: string, args: Record<string, unknown>) => JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } });
+    const first = serve([], [tool(1, "mask_text", { text: "a@example.com" })], folder).replies[0]?.result?.structuredContent;
+    expect(first).toMatchObject({ masked: "[EMAIL_1]" });
+    // A session lives in one process only: the id of an earlier process is unknown to the next one.
+    const stale = String(first?.["session_id"]);
+    const lines = [tool(1, "mask_text", { text: "b@example.com", session_id: stale }), tool(2, "mask_text", { text: "a@example.com b@example.com", placeholder_style: "safe" })];
+    const { replies } = serve([], lines, folder);
+    expect(replies[0]?.result).toEqual({ isError: true, content: [{ type: "text", text: "Unknown or expired session." }] });
+    expect(replies[1]?.result?.structuredContent).toMatchObject({ masked: "PA_EMAIL_001@example.invalid PA_EMAIL_002@example.invalid" });
+  });
   test("an invalid explicit root or unknown option stops the start; --no-files hides the file tools", () => {
     for (const args of [["--root", "/"], ["--root", join(folder, "missing")], ["--root"], ["serve", "--unknown"], ["--root", project, "--root", project]]) {
       const result = serve(args, [list], folder);
       expect(result.status).toBe(2);
       expect(result.stdout).toBe("");
     }
-    expect(serve(["--root", project], [list], folder).replies[0]?.result?.tools).toHaveLength(8);
+    expect(serve(["--root", project], [list], folder).replies[0]?.result?.tools).toHaveLength(9);
     const hidden = serve(["serve", "--root", project, "--no-files"], [list, call(1, "mask_file", "customers.csv")], folder);
-    expect(hidden.replies[0]?.result?.tools?.map(tool => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "mask_json", "restore_json", "scan_json"]);
+    expect(hidden.replies[0]?.result?.tools?.map(tool => tool.name)).toEqual(["mask_text", "scan_text", "restore_text", "clear_session", "mask_json", "restore_json", "scan_json"]);
     expect(hidden.replies[1]?.result).toEqual({ isError: true, content: [{ type: "text", text: "Unknown tool." }] });
   });
 });

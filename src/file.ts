@@ -2,7 +2,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpat
 import { homedir } from "node:os";
 import { extname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { transformSerializedJson } from "./shield/tool-calls";
-import { maskWith } from "./masking";
+import { maskWith, type MaskContext } from "./masking";
 
 export const FILE_LIMITS = { bytes: 1_000_000, path: 4096, cells: 200_000, lines: 50_000 } as const;
 export type FileFormat = "json" | "jsonl" | "csv" | "tsv" | "text";
@@ -154,29 +154,30 @@ function transformJsonLines(raw: string, transform: (value: string) => string): 
   }).join("\n");
 }
 
-export interface MaskedFile { masked: string; map: Map<string, string>; counts: ReturnType<typeof maskWith>["counts"]; format: FileFormat }
+/** `fallback` is true when the extension promised a structure (CSV, TSV, JSON, JSON Lines) that the content did not have. */
+export interface MaskedFile { masked: string; map: Map<string, string>; counts: ReturnType<typeof maskWith>["counts"]; format: FileFormat; fallback: boolean }
 
 /**
  * Structure-aware masking by file extension. A file that does not parse in its declared format is masked
  * as plain text and reported as "text": masking is never skipped, only the structure promise is dropped.
  */
-export function maskFileText(text: string, extension: string, terms?: readonly string[]): MaskedFile {
+export function maskFileText(text: string, extension: string, terms?: readonly string[], context?: MaskContext): MaskedFile {
   const format = formatOf(extension);
   if (format !== "text") {
     try {
-      if (format === "json") return { ...maskWith(transform => transformSerializedJson(text, transform), terms), format };
-      if (format === "jsonl") return { ...maskWith(transform => transformJsonLines(text, transform), terms), format };
+      if (format === "json") return { ...maskWith(transform => transformSerializedJson(text, transform), terms, context), format, fallback: false };
+      if (format === "jsonl") return { ...maskWith(transform => transformJsonLines(text, transform), terms, context), format, fallback: false };
       const delimiter = format === "tsv" ? "\t" : csvDelimiter(text);
-      const result = maskWith(transform => transformCsv(text, delimiter, transform), terms);
+      const result = maskWith(transform => transformCsv(text, delimiter, transform), terms, context);
       const before = csvShape(text, delimiter), after = csvShape(result.masked, delimiter);
       if (before.length !== after.length || before.some((cells, row) => cells !== after[row])) { result.map.clear(); throw new FileError("Table structure check failed."); }
-      return { ...result, format };
+      return { ...result, format, fallback: false };
     } catch (error) {
       if (error instanceof FileError) throw error;
       // Not valid for the declared format (or over a structural budget): fall through to plain text.
     }
   }
-  try { return { ...maskWith(transform => transform(text), terms), format: "text" }; }
+  try { return { ...maskWith(transform => transform(text), terms, context), format: "text", fallback: format !== "text" }; }
   catch (error) {
     if (error instanceof RangeError && error.message === "Placeholder limit exceeded.") throw new FileError("File has more than 10,000 distinct detected values.");
     throw error;

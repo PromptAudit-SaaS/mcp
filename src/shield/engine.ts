@@ -2,11 +2,11 @@
  * @promptaudit/shield — zero-dependency, reversible PII masking for LLM prompts.
  * Runs locally (browser, Node, Bun, Deno, edge workers). No network, no telemetry.
  */
-import { isCardNumber, isValidAbaRouting, isValidIban, isValidSsn } from "./validators";
+import { isCardNumber, isValidAbaRouting, isValidAhv, isValidIban, isValidSsn } from "./validators";
 
-export { isCardNumber, isValidAbaRouting, isValidIban, isValidLuhn, isValidSsn } from "./validators";
+export { isCardNumber, isValidAbaRouting, isValidAhv, isValidIban, isValidLuhn, isValidSsn } from "./validators";
 
-export type Category = "IBAN" | "CREDIT_CARD" | "US_SSN" | "ROUTING" | "EMAIL" | "PHONE" | "NAME" | "API_KEY" | "PRIVATE_KEY" | "DATABASE_URL" | "SECRET";
+export type Category = "IBAN" | "AHV" | "CREDIT_CARD" | "US_SSN" | "ROUTING" | "EMAIL" | "PHONE" | "NAME" | "API_KEY" | "PRIVATE_KEY" | "DATABASE_URL" | "SECRET";
 
 export interface Detector {
   category: Category;
@@ -47,9 +47,16 @@ export const DEFAULT_DETECTORS: readonly Detector[] = [
   { category: "API_KEY", pattern: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g },
   { category: "API_KEY", pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/g },
   { category: "API_KEY", pattern: /\bxox[abposr]-[A-Za-z0-9-]{10,}/g },
+  // Fixed vendor prefixes with a fixed or minimum length (Google, Hugging Face, GitLab, npm).
+  { category: "API_KEY", pattern: /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g },
+  { category: "API_KEY", pattern: /\bhf_[A-Za-z0-9]{34,}\b/g },
+  { category: "API_KEY", pattern: /\bglpat-[A-Za-z0-9_-]{20,}/g },
+  { category: "API_KEY", pattern: /\bnpm_[A-Za-z0-9]{36}\b/g },
   { category: "API_KEY", pattern: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}/g },
   { category: "EMAIL", pattern: /(?<![\p{L}\p{M}\p{N}._%+-])[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.[\p{L}\p{M}]{2,}(?![\p{L}\p{M}\p{N}_-])/gu },
   { category: "IBAN", pattern: /\b[A-Z]{2}[ \t-]*\d{2}(?:[ \t-]*[0-9A-Z]){11,30}\b/g, validate: isValidIban },
+  // Swiss AHV/AVS number, dotted or as 13 digits, only with a valid EAN-13 check digit.
+  { category: "AHV", pattern: /(?<![\w.])756(?:\.\d{4}\.\d{4}\.\d{2}|\d{10})(?!\w|\.\d)/g, validate: isValidAhv },
   { category: "CREDIT_CARD", pattern: /(?<![\d-])\d(?:[ \t-]?\d){12,18}(?![\d-])/g, validate: isCardNumber },
   { category: "US_SSN", pattern: /(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g, validate: isValidSsn },
   { category: "ROUTING", pattern: /(?<=\b(?:routing|ABA|RTN|transit)(?:[ \t]+(?:number|no\.?|#))?[ \t]*[:#]?[ \t]*)\d{9}\b/gi, validate: isValidAbaRouting },

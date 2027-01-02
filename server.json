@@ -6,12 +6,12 @@
     "url": "https://github.com/PromptAudit-SaaS/mcp",
     "source": "github"
   },
-  "version": "0.2.5",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@promptaudit/mcp",
-      "version": "0.2.5",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       }

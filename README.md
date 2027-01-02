@@ -16,7 +16,7 @@ An MIT-licensed tool for **local PII detection, secret scanning and reversible d
 
 For developers looking for **PII masking, secret scanning and local LLM-security guardrails for AI agent workflows**: connect the stdio MCP tools to Cursor, Claude Desktop or Claude Code (manual entries for VS Code and Zed are [documented below](#connect-your-client)), or use the CLI to mask text before sharing it. These are explicit tools, not automatic interception; client configuration and untested integration boundaries are documented below.
 
-`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.2.5 on [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
+`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.3.0 release candidate · [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
 [Choose a local workflow](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/WORKFLOWS.md) · [Open source and organisational requirements](#open-source-and-the-promptaudit-platform)
 
@@ -25,7 +25,7 @@ For developers looking for **PII masking, secret scanning and local LLM-security
 The same example as text:
 
 ```bash
-npx @promptaudit/mcp@0.2.5 mask notes.txt
+npx @promptaudit/mcp@0.3.0 mask notes.txt
 ```
 
 Before, `notes.txt`:
@@ -53,7 +53,7 @@ All values are fictional. This is the output of the `mask` command. Values the p
 - **Nothing leaves your machine at runtime:** zero runtime dependencies and no network connections. `npx` itself may download the package.
 - **Checked, not guessed:** IBANs (mod-97), payment cards (Luhn) and ABA routing numbers are masked only when the checksum passes, not on digit patterns alone.
 - **Reversible:** the placeholder map stays in local process memory. Over MCP, restoring returns the originals to the calling client.
-- **File tools are opt-in:** `mask_file` and `scan_file` exist only when the server is started with `--root <directory>`, so a default installation and directory listings show six tools. See [Project files](#project-files).
+- **File tools are opt-in:** `mask_file` and `scan_file` exist only when the server is started with `--root <directory>`, so a default installation and directory listings show seven tools. See [Project files](#project-files).
 
 ## Connect your client
 
@@ -62,15 +62,15 @@ Requires Node.js 18 or later and the client. Choose **one** client below: Cursor
 ### Cursor
 
 ```sh
-npx @promptaudit/mcp@0.2.5 init --client cursor
-npx @promptaudit/mcp@0.2.5 init --client cursor --write
+npx @promptaudit/mcp@0.3.0 init --client cursor
+npx @promptaudit/mcp@0.3.0 init --client cursor --write
 ```
 
 ### Claude Desktop
 
 ```sh
-npx @promptaudit/mcp@0.2.5 init --client claude
-npx @promptaudit/mcp@0.2.5 init --client claude --write
+npx @promptaudit/mcp@0.3.0 init --client claude
+npx @promptaudit/mcp@0.3.0 init --client claude --write
 ```
 
 **Run the first line, review the proposed configuration, then run the second only if you accept it.** Existing unrelated servers are preserved, existing configuration is backed up, and conflicting entries are refused. Restart the client if required, then check that PromptAudit's tools appear.
@@ -78,7 +78,7 @@ npx @promptaudit/mcp@0.2.5 init --client claude --write
 ### Claude Code
 
 ```sh
-claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.2.5
+claude mcp add --transport stdio --scope project promptaudit -- npx -y @promptaudit/mcp@0.3.0
 claude mcp get promptaudit
 ```
 
@@ -92,7 +92,7 @@ Claude Code is configured with its own command, not with `init`. `--scope projec
     "promptaudit": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.5"],
+      "args": ["-y", "@promptaudit/mcp@0.3.0"],
       "tools": ["*"]
     }
   }
@@ -108,7 +108,7 @@ Claude Code is configured with its own command, not with `init`. `--scope projec
   "context_servers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.5"],
+      "args": ["-y", "@promptaudit/mcp@0.3.0"],
       "env": {}
     }
   }
@@ -128,8 +128,8 @@ See [client configuration and acceptance limits](docs/CLIENTS.md) for platform p
 **1. Check a file or a diff, nothing to install first**
 
 ```bash
-npx @promptaudit/mcp@0.2.5 scan notes.txt
-git diff --no-ext-diff | npx @promptaudit/mcp@0.2.5 scan
+npx @promptaudit/mcp@0.3.0 scan notes.txt
+git diff --no-ext-diff | npx @promptaudit/mcp@0.3.0 scan
 ```
 
 `scan` prints category counts only, never the matched values. Exit code 0 means no supported pattern was detected, 1 means matches, 2 means an input error.
@@ -142,7 +142,7 @@ Use the [setup above](#connect-your-client): for Cursor and Claude Desktop previ
 
 **3. Use the tools from your assistant**
 
-The client now offers `mask_text`, `scan_text`, `mask_json`, `scan_json`, `restore_text` and `restore_json`. Masking returns a local `session_id`; restoring with it returns the originals to the client.
+The client now offers `mask_text`, `scan_text`, `mask_json`, `scan_json`, `restore_text`, `restore_json` and `clear_session`. Masking returns a local `session_id`; restoring with it returns the originals to the client.
 
 ## Three ways to use it
 
@@ -231,8 +231,8 @@ Using or contributing to the open-source tools does not require a platform accou
 ## Setup: preview first, write explicitly
 
 ```bash
-npx @promptaudit/mcp@0.2.5 init
-npx @promptaudit/mcp@0.2.5 init --client cursor --write
+npx @promptaudit/mcp@0.3.0 init
+npx @promptaudit/mcp@0.3.0 init --client cursor --write
 ```
 
 Clients: `claude` (Claude Desktop), `cursor`, `windsurf`, `all`. Without an explicit selection, only existing configuration directories are considered; this does not check whether the application is installed or running. Explicit client selection may create its directory. Configuration is never changed without `--write`. Existing files receive a private backup alongside the original; unrelated servers are preserved. Conflicting PromptAudit entries, invalid JSON and symbolic links are rejected, not overwritten. When configuring multiple clients, earlier changes may remain if a later client has a conflict.
@@ -254,7 +254,7 @@ Alternatively, configure a stdio MCP client manually:
   "mcpServers": {
     "promptaudit": {
       "command": "npx",
-      "args": ["-y", "@promptaudit/mcp@0.2.5"]
+      "args": ["-y", "@promptaudit/mcp@0.3.0"]
     }
   }
 }
@@ -274,13 +274,14 @@ Review project configuration and client permissions before use. That command is 
 
 | Tool | Output | Behaviour on repeated calls |
 |---|---|---|
-| `mask_text` | Masked text, category counts and a local `session_id`; no mapping table | New session; not idempotent |
+| `mask_text` | Masked text, category counts and a local `session_id`; no mapping table | New session by default; optional explicit continuation; not idempotent |
 | `scan_text` | Category counts and `clean`; no matched values or session | Idempotent |
-| `mask_json` | Masked JSON string values, categories and `session_id` | New session |
+| `mask_json` | Masked JSON string values, categories and `session_id` | New session by default; optional explicit continuation |
 | `restore_json` | **Originals returned to the client**, JSON-escaped | Idempotent within the session |
 | `restore_text` | **Originals returned to the calling client** | Idempotent within a valid session |
+| `clear_session` | `cleared: true` or `false`; no originals | Removes one session immediately; repeated clear returns `false` |
 | `scan_json` | Category counts and `clean` for JSON string values; no matched values or session | Idempotent |
-| `mask_file` | Masked content of one project file, `format`, `bytes`, `lines`, category counts and `session_id`; the file is not modified | New session |
+| `mask_file` | Masked content of one project file, `format`, `bytes`, `lines`, category counts and `session_id`; the file is not modified | New session by default; optional explicit continuation |
 | `scan_file` | Category counts, `clean`, `format`, `bytes` and `lines` for one project file; no content, matched values or session | Idempotent |
 
 `scan_json`, `mask_file` and `scan_file` were added in 0.2.0; the two file tools exist only when the server is started with `--root <directory>`. All four MCP tool annotation hints are declared. These are descriptive metadata, not technical access controls or external quality assurances.
@@ -305,7 +306,7 @@ For JSON, always use `restore_json` with the returned `session_id`: quotes and l
 
 Available from 0.2.0. Try it with fictional data first.
 
-**Off by default.** The server has no file access unless it is started with `--root <directory>`. Without that option only the six text and JSON tools exist, exactly as before; the directory the client happens to start the server in is never used.
+**Off by default.** The server has no file access unless it is started with `--root <directory>`. Without that option the seven text, JSON and session tools exist; the directory the client happens to start the server in is never used.
 
 `mask_file` reads **one named file** and returns its masked content; `scan_file` returns category counts only. Neither tool writes, renames or deletes anything, lists directories or follows links.
 
@@ -321,7 +322,7 @@ id,dsn,note                                          id,dsn,note
 **Project directory.** Files are read only below the one directory named with `--root <directory>`. The filesystem root and the user's home directory are refused; a `--root` that is missing or too broad stops the server at start instead of starting without file tools.
 
 ```json
-{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.2.5", "--root", "/absolute/path/to/project"] } } }
+{ "mcpServers": { "promptaudit": { "command": "npx", "args": ["-y", "@promptaudit/mcp@0.3.0", "--root", "/absolute/path/to/project"] } } }
 ```
 
 With a reviewed local copy, use `"command": "node"` and `"args": ["/absolute/path/to/dist/cli.js", "--root", "/absolute/path/to/project"]` instead.
@@ -390,9 +391,24 @@ OpenAI, Anthropic, AWS, GitHub and Slack key patterns; private-key blocks; JWTs;
 
 These rules are pattern matching, not language understanding. New key formats, names without titles, free-form addresses, encoded values and complex or multiline `.env` values may remain undetected. `mask_json` processes serialized JSON: string values only, at most 64 nesting levels and 50,000 strings. Keys, number lexemes (including large integers), whitespace and structure remain unchanged and **unprotected**. Invalid input is rejected. CSV/TSV are processed cell by cell only through `mask_file` and `scan_file`. Free-text masking does not guarantee syntax preservation. Version 0.2.3 reserves existing placeholder-like input instead of reissuing its tokens. Normalization removes invisible characters and folds full-width characters; restoration returns the normalized matched values.
 
+## New in 0.3.0
+
+This document describes the owner-approved **0.3.0 release candidate**. It offers seven tools by default, or nine with `--root`. npm publication and Registry inclusion are separate steps; see the verified evidence in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md).
+
+- **Continue a session.** `mask_text`, `mask_json` and `mask_file` accept an optional `session_id` from an earlier masking result. The same value then keeps its placeholder across calls and new values receive the next numbers. An unknown, expired or cleared id is refused with `Unknown or expired session.`; no new session is started in its place. The 60 minutes still count from the first call. Growth counts against the 8,000,000 stored characters: other sessions are evicted first, the continued one is never dropped for its own growth, and a call that cannot fit is refused. Without `session_id` every call starts its own numbering, as before.
+- **`clear_session`.** Removes one session and its expiry timer immediately and returns only `cleared: true` or `false`. The default tool count becomes seven (nine with `--root`). It is the only tool that is not read-only. Dropping references does not guarantee physical memory erasure in JavaScript.
+- **`placeholder_style: "safe"`** on the three masking tools. Default stays `tag` (`[EMAIL_1]`). `safe` returns bracket-free placeholders for YAML, SQL, URLs and unquoted fields, where square brackets change the meaning: `PA_IBAN_001`, and `PA_EMAIL_001@example.invalid` for email addresses (`.invalid` is a reserved, undeliverable domain). Both forms restore with the same `session_id`. A placeholder that directly touches a letter, digit or underscore keeps its brackets so that it stays restorable. Text of this shape that was already in the input is reserved and never restored to a real value.
+- **`format_fallback: true`** on `mask_file` and `scan_file` when a `.csv`, `.tsv`, `.json` or `.jsonl` file did not parse in that format and was masked as plain text. `format` already said `text`; the flag makes explicit that the structure was not kept.
+- **`--terms-file <path>`** at server start, only together with `--root`, naming a UTF-8 text file below the project directory: one term per line, empty lines and lines starting with `#` skipped, at most 1,000 terms of 1–256 characters. It is read once at start, under the same rules as a project file (no links, 1 MB), and applied to every mask and scan call in addition to `custom_terms`; both lists together may hold 1,000 terms. The terms stay in process memory until the server exits.
+- **More patterns**, through the Shield source: Swiss AHV numbers (`756.xxxx.xxxx.xx` or 13 digits, only with a valid EAN-13 check digit; category `AHV`) and Google (`AIza…`), Hugging Face (`hf_…`), GitLab (`glpat-…`) and npm (`npm_…`) key formats (category `API_KEY`).
+
+Not built, on purpose: no YAML or `.env` parser. Plain-text masking already leaves `.env` keys in place, and a line-by-line YAML reader would miss secrets that span several lines; `placeholder_style: "safe"` keeps such files free of added brackets instead. No pseudo-values that look like real data.
+
+Checked by the package tests with fictional data, including a bundled Node process over stdio. Not checked: any installed AI client, Windows or macOS.
+
 ## Release status
 
-This document describes **0.2.5**. Names are now masked after a title in several languages (for example Herr, Frau, Madame, Monsieur, Signora, Señor, Senhora, Mevrouw) and not only after English titles; the title stays readable, the list is not exhaustive and names without a title remain unmasked. Tools, limits, JSON fields, exit codes and the other detectors are those of 0.2.4. The setup section adds manual entries for VS Code and Zed that follow the vendors' documentation and were not run in an installed program. The terminal recording above was made from the published 0.2.4 `mask` command and is not a client recording. Publication, CI and Registry read-backs are recorded in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md) and are not asserted here, because the README inside an npm archive is written before publication; Registry inclusion is not certification or client approval. No installed AI client, Windows or macOS run is claimed for this version.
+This document describes **0.3.0**: explicit session continuation, immediate session clearing, optional bracket-free placeholders, file-format fallback flags, a startup terms file, Swiss AHV check-digit validation and four additional API-key formats. Existing masking and restoration remain explicit local tools, not automatic interception. Names are masked after supported titles; names without titles remain undetected. The terminal recording above remains the historical published 0.2.4 CLI example, not a client recording. Publication, CI and Registry read-backs belong in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md); no publication is asserted by this pre-publication README. Registry inclusion is not certification or client approval. No installed AI client, Windows or macOS run is claimed for this version.
 
 ## Development and testing
 
