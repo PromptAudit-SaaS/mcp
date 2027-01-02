@@ -16,7 +16,7 @@ An MIT-licensed tool for **local PII detection, secret scanning and reversible d
 
 For developers looking for **PII masking, secret scanning and local LLM-security guardrails for AI agent workflows**: connect the stdio MCP tools to Cursor, Claude Desktop or Claude Code (manual entries for VS Code and Zed are [documented below](#connect-your-client)), or use the CLI to mask text before sharing it. These are explicit tools, not automatic interception; client configuration and untested integration boundaries are documented below.
 
-`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.3.0 release candidate · [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
+`@promptaudit/mcp` · MIT · Node.js 18 or later · 0.3.0 · [npm](https://www.npmjs.com/package/@promptaudit/mcp) · listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp) · [release status](#release-status)
 
 [Choose a local workflow](https://github.com/PromptAudit-SaaS/mcp/blob/main/docs/WORKFLOWS.md) · [Open source and organisational requirements](#open-source-and-the-promptaudit-platform)
 
@@ -394,7 +394,7 @@ These rules are pattern matching, not language understanding. New key formats, n
 
 ## New in 0.3.0
 
-This document describes the owner-approved **0.3.0 release candidate**. It offers seven tools by default, or nine with `--root`. npm publication and Registry inclusion are separate steps; see the verified evidence in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md).
+This document describes published **0.3.0**. It offers seven tools by default, or nine with `--root`. npm artifacts and the active, latest Registry listing were read back on 2 January 2027; see the verified evidence in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md).
 
 - **Continue a session.** `mask_text`, `mask_json` and `mask_file` accept an optional `session_id` from an earlier masking result. The same value then keeps its placeholder across calls and new values receive the next numbers. An unknown, expired or cleared id is refused with `Unknown or expired session.`; no new session is started in its place. The 60 minutes still count from the first call. Growth counts against the 8,000,000 stored characters: other sessions are evicted first, the continued one is never dropped for its own growth, and a call that cannot fit is refused. Without `session_id` every call starts its own numbering, as before.
 - **`clear_session`.** Removes one session and its expiry timer immediately and returns only `cleared: true` or `false`. The default tool count becomes seven (nine with `--root`). It is the only tool that is not read-only. Dropping references does not guarantee physical memory erasure in JavaScript.
@@ -409,7 +409,7 @@ Checked by the package tests with fictional data, including a bundled Node proce
 
 ## Release status
 
-This document describes **0.3.0**: explicit session continuation, immediate session clearing, optional bracket-free placeholders, file-format fallback flags, a startup terms file, Swiss AHV check-digit validation and four additional API-key formats. Existing masking and restoration remain explicit local tools, not automatic interception. Names are masked after supported titles; names without titles remain undetected. The terminal recording above remains the historical published 0.2.4 CLI example, not a client recording. Publication, CI and Registry read-backs belong in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md); no publication is asserted by this pre-publication README. Registry inclusion is not certification or client approval. No installed AI client, Windows or macOS run is claimed for this version.
+This document describes **0.3.0**: explicit session continuation, immediate session clearing, optional bracket-free placeholders, file-format fallback flags, a startup terms file, Swiss AHV check-digit validation and four additional API-key formats. Existing masking and restoration remain explicit local tools, not automatic interception. Names are masked after supported titles; names without titles remain undetected. The terminal recording above remains the historical published 0.2.4 CLI example, not a client recording. Publication, CI and Registry read-backs belong in [RELEASE.md](https://github.com/PromptAudit-SaaS/mcp/blob/main/RELEASE.md); npm 0.3.0 and the active/latest Registry 0.3.0 listing were verified on 2 January 2027. Registry inclusion is not certification or client approval. No installed AI client, Windows or macOS run is claimed for this version.
 
 ## Development and testing
 

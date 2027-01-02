@@ -1,6 +1,6 @@
 # Enterprise integration and security review
 
-**Scope:** owner-approved `@promptaudit/mcp` **0.3.0 release candidate**, local stdio transport. Publication and matching Registry inclusion require separate verified read-backs ([RELEASE.md](../RELEASE.md)). Historical 0.2.5 evidence does not establish 0.3.0 publication. This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
+**Scope:** published `@promptaudit/mcp` **0.3.0**, local stdio transport. npm artifacts and the matching active/latest Registry listing were read back on 2 January 2027 ([RELEASE.md](../RELEASE.md)). This guide describes an integration building block, not certification, legal advice, a DLP firewall or approval for regulated workloads. Review the exact artifact and client version before deployment.
 
 ## 1. Decision summary
 
@@ -147,6 +147,6 @@ No Claude Desktop/Claude Code end-to-end installation is certified by this docum
 
 ## 8. Registry publication
 
-[`server.json`](../server.json) describes the **0.3.0 candidate** for the existing listing in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp). Historical read-back on 30 December 2026 confirmed 0.2.5 as `active` and `isLatest: true`; a matching 0.3.0 submission still needs its own read-back. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
+[`server.json`](../server.json) describes the **published 0.3.0 version** for the existing listing in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PromptAudit-SaaS/mcp). Read-back on 2 January 2027 confirmed 0.3.0 as `active` and `isLatest: true`. Listing is not endorsement or certification. Keep its name and version aligned with the published npm manifest. The existing `io.github.PromptAudit-SaaS/mcp` namespace is retained; a DNS namespace would require separate verification and coordination, not a cosmetic rename.
 
 See [distribution review](DISTRIBUTION.md), [security reporting](../SECURITY.md), and the [official registry publishing guide](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx). Re-check publisher requirements at submission time. Do not describe provenance, SLSA levels or registry acceptance as completed without corresponding evidence.
