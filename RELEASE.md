@@ -1,5 +1,14 @@
 # Consolidated release checklist
 
+## 0.3.0 release execution — 2 January 2027 (read-back pending)
+
+- Owner approved both MCP and Shield. MCP PR #34 (`3eb681de`) and Shield PR #21 (`d7b6794f`) each passed eight GitHub checks on Node 22/24. MCP job log: 308 passed, zero failed, including all fourteen real Git/hook fixtures; Shield: 167 passed, zero failed. Strict types, builds, unsuppressed dependency audits, actual tarballs and MCPB checks passed.
+- The merged MCP source `1536078554d435a4db3069d4603ed2d18da8fc4d` has the same tree as its candidate (`d13777ca`); Shield `1079ba930ebded17eea6d09d2d5e14198b6cbb32` matches its candidate (`78e237ee`). GitHub releases v0.3.0 were created.
+- npm trusted publication runs MCP `53321583298` and Shield `53321585718` succeeded and their logs printed `+ @promptaudit/mcp@0.3.0` and `+ @promptaudit/shield@0.3.0`. This is workflow evidence, not completed artifact read-back. Direct npm reads still return 404 for 0.3.0 and the previous `latest` values. Do not claim public installability until the new artifacts can be downloaded and verified.
+- Registry workflow now pins the approved MCP source (commit `664d93f7`). First run `53321729772` failed at the exact npm-version check before Registry authentication or submission. No accepted 0.3.0 listing is established.
+- Local extracted candidate: nine-tool discovery, safe placeholders, explicit continuation/restoration, startup terms, file fallback, clear/unknown-session refusal passed through a real Node stdio process; Shield ESM/CJS round trips and NodeNext declaration checks passed. Candidate archives are not published-artifact evidence. Public candidate README headings were exercised at 1280 and 375 px. Sealed local protocol 0730: 290 passed, 14 sandbox Git-fixture skips, zero failed.
+- Not performed: installed AI-client sessions, Windows/macOS, real model calls or independent security certification. npm's MCP publication log reports a bin auto-correction; the candidate tarball retains the executable entry, but the published manifest still needs verification.
+
 ## 0.3.0 owner-approved release preparation — 2 January 2027
 
 The owner approved publication of both MCP and Shield. Version, runtime, installer pin and Registry descriptor are aligned to 0.3.0. This is preparation, not publication evidence. Added: optional `session_id`, `clear_session`, `placeholder_style: "safe"`, `format_fallback`, `--terms-file`, Swiss AHV check-digit validation and four additional API-key formats through vendored Shield. Seven tools by default, nine with `--root`. No YAML or `.env` parser, network calls or runtime dependencies added.
