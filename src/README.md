@@ -131,9 +131,9 @@ Looking for something that needs no code? [`@promptaudit/mcp`](https://github.co
 
 ## What it recognises
 
-- **Secrets:** OpenAI, Anthropic, AWS, GitHub and Slack key formats, private-key blocks, JWTs, Bearer values, database and message-broker URLs with credentials, typical `.env` password, secret and token assignments, including quoted values that continue over several lines
-- **Personal and payment data:** email addresses, phone numbers in international `+` notation, names after a title in several languages (for example Mr, Frau, Madame, Señor), IBAN for any country code, payment cards, US SSN, ABA routing numbers
-- **Checked, not guessed:** IBAN (mod-97), payment cards (Luhn) and ABA routing are masked only when the checksum passes; US SSNs follow the structural rules
+- **Secrets:** OpenAI, Anthropic, AWS, GitHub, Slack, Google, Hugging Face, GitLab and npm key formats, private-key blocks, JWTs, Bearer values, database and message-broker URLs with credentials, typical `.env` password, secret and token assignments, including quoted values that continue over several lines
+- **Personal and payment data:** email addresses, phone numbers in international `+` notation, names after a title in several languages (for example Mr, Frau, Madame, Señor), IBAN for any country code, payment cards, Swiss AHV numbers, US SSN, ABA routing numbers
+- **Checked, not guessed:** IBAN (mod-97), payment cards (Luhn) and ABA routing and Swiss AHV are masked only when the checksum passes; US SSNs follow the structural rules
 - **Your own terms:** up to 1,000 project names or identifiers per call
 
 This is pattern matching, not language understanding. Details and gaps: [Recognised patterns and limits](#recognised-patterns-and-limits).
@@ -318,7 +318,7 @@ Default limits: **65,536 UTF-16 code units per event, 32 active text channels**;
 
 ## Recognised patterns and limits
 
-IBAN (Mod-97); cards (Luhn plus supported prefixes); US SSN structural rules; ABA routing checksum with a keyword; email; international phone numbers; names following a supported title (English, German, French, Italian, Spanish, Portuguese, Dutch, Scandinavian and Turkish forms; not exhaustive); known API-key patterns/JWT; PEM private keys; credential-bearing database URLs; `.env` secret patterns; Bearer values.
+IBAN (Mod-97); cards (Luhn plus supported prefixes); US SSN structural rules; ABA routing checksum with a keyword; Swiss AHV (EAN-13); email; international phone numbers; names following a supported title (English, German, French, Italian, Spanish, Portuguese, Dutch, Scandinavian and Turkish forms; not exhaustive); known API-key patterns/JWT; PEM private keys; credential-bearing database URLs; `.env` secret patterns; Bearer values.
 
 - US SSN rules are structural checks, **not a checksum or identity verification**.
 - No built-in entropy check. `.env` matches are pattern recognition, not proof of real credentials.

@@ -156,9 +156,9 @@ A fourth path is opt-in: read-only file tools that mask one named project file (
 
 ## What it recognises
 
-- **Secrets:** OpenAI, Anthropic, AWS, GitHub and Slack key formats, private-key blocks, JWTs, Bearer values, database and message-broker URLs with credentials, typical `.env` password, secret and token assignments
-- **Personal and payment data:** email addresses, phone numbers in international `+` notation, names after a title in several languages (for example Mr, Frau, Madame, Señor), IBAN for any country code, payment cards, US SSN, ABA routing numbers
-- **Checked, not guessed:** IBAN (mod-97), payment cards (Luhn) and ABA routing are masked only when the checksum passes; US SSNs follow the structural rules
+- **Secrets:** OpenAI, Anthropic, AWS, GitHub, Slack, Google, Hugging Face, GitLab and npm key formats, private-key blocks, JWTs, Bearer values, database and message-broker URLs with credentials, typical `.env` password, secret and token assignments
+- **Personal and payment data:** email addresses, phone numbers in international `+` notation, names after a title in several languages (for example Mr, Frau, Madame, Señor), IBAN for any country code, payment cards, Swiss AHV numbers, US SSN, ABA routing numbers
+- **Checked, not guessed:** IBAN (mod-97), payment cards (Luhn) and ABA routing and Swiss AHV are masked only when the checksum passes; US SSNs follow the structural rules
 - **Your own terms:** up to 1,000 project names or identifiers per call
 
 This is pattern matching, not language understanding. Details and gaps: [Recognised patterns and limits](#recognised-patterns-and-limits).
@@ -180,6 +180,7 @@ Use the **CLI before sharing** when originals must not reach a model. An MCP cli
 | Data type | Built-in support | Important limit |
 |---|---|---|
 | IBAN, including Swiss and other country codes | Pattern plus mod-97 check | Not proof that an account exists or belongs to a person |
+| Swiss AHV | EAN-13 check digit on `756` identifiers | Not identity verification; JSON numbers stay unmasked |
 | Payment cards | Pattern plus Luhn check | Does not identify every payment-data field |
 | US SSN and ABA routing numbers | SSN structural rules; routing checksum | No general national-identifier coverage |
 | Email and international phone numbers | Text patterns | Domestic phone formats and obfuscated values may be missed |
@@ -187,7 +188,7 @@ Use the **CLI before sharing** when originals must not reach a model. An MCP cli
 | Secrets and credential URLs | Supported provider key formats, private keys, JWTs, Bearer values, password/secret/token assignments and credential-bearing database/broker URLs | New formats, encoded values and complex assignments may be missed |
 | Project-specific terms | Explicit custom terms per call | Terms must be supplied; they are not learned automatically |
 
-There are **no dedicated Swiss AHV or UID detectors** in this package. Swiss protection rules in the separate proprietary Guard must not be attributed to this MIT tool. JSON keys and numeric values remain unmasked. Detection or masking alone does not establish DSG, GDPR or other legal compliance, and the package creates no audit vault or sealed evidence records.
+Swiss AHV numbers are checked with EAN-13 and masked as `AHV`; this does not verify identity. There is no dedicated Swiss UID detector. Other Swiss protection rules in the separate proprietary Guard must not be attributed to this MIT tool. JSON keys and numeric values remain unmasked. Detection or masking alone does not establish DSG, GDPR or other legal compliance, and the package creates no audit vault or sealed evidence records.
 
 ## What it does not do
 
@@ -359,7 +360,7 @@ git diff --no-ext-diff | promptaudit-mcp scan
 promptaudit-mcp scan fixture.txt
 ```
 
-The CLI keeps JSON on stdout and writes a content-free pattern summary to stderr: “No known pattern found” or “Known patterns found”. Setup distinguishes invalid JSON, invalid object shape and a conflicting PromptAudit entry; these refusals keep the configuration unchanged and do not print its contents. These wording improvements are local source changes, not a published npm update.
+The CLI keeps JSON on stdout and writes a content-free pattern summary to stderr: “No known pattern found” or “Known patterns found”. Setup distinguishes invalid JSON, invalid object shape and a conflicting PromptAudit entry; these refusals keep the configuration unchanged and do not print its contents. These wording improvements were included in earlier releases and are retained in this candidate.
 
 `scan` exit codes: 0 = no supported pattern detected, 1 = matches, 2 = input/processing error. `clean: true` means only “no supported pattern detected”. `mask` does not rewrite the source file. Output may contain undetected sensitive data and must be reviewed before sharing. The CLI reads a file only when it is explicitly supplied. The MCP server reads files only through the two opt-in file tools above and has no Git access tools. The CLI `mask` command masks files as plain text.
 
@@ -387,7 +388,7 @@ An installed hook refuses commits for exit 1 **and** exit 2. A missing/moved run
 
 ## Recognised patterns and limits
 
-OpenAI, Anthropic, AWS, GitHub and Slack key patterns; private-key blocks; JWTs; credential-bearing PostgreSQL/MySQL/MongoDB/Redis/AMQP URLs; Bearer values; typical `.env` password/secret/token assignments; IBAN; payment cards; US SSNs; ABA routing; email; international phone numbers; names following a supported title (English, German, French, Italian, Spanish, Portuguese, Dutch, Scandinavian and Turkish forms; not exhaustive).
+OpenAI, Anthropic, AWS, GitHub, Slack, Google, Hugging Face, GitLab and npm key patterns; private-key blocks; JWTs; credential-bearing PostgreSQL/MySQL/MongoDB/Redis/AMQP URLs; Bearer values; typical `.env` password/secret/token assignments; IBAN; payment cards; Swiss AHV with EAN-13 check digit; US SSNs; ABA routing; email; international phone numbers; names following a supported title (English, German, French, Italian, Spanish, Portuguese, Dutch, Scandinavian and Turkish forms; not exhaustive).
 
 These rules are pattern matching, not language understanding. New key formats, names without titles, free-form addresses, encoded values and complex or multiline `.env` values may remain undetected. `mask_json` processes serialized JSON: string values only, at most 64 nesting levels and 50,000 strings. Keys, number lexemes (including large integers), whitespace and structure remain unchanged and **unprotected**. Invalid input is rejected. CSV/TSV are processed cell by cell only through `mask_file` and `scan_file`. Free-text masking does not guarantee syntax preservation. Version 0.2.3 reserves existing placeholder-like input instead of reissuing its tokens. Normalization removes invisible characters and folds full-width characters; restoration returns the normalized matched values.
 
